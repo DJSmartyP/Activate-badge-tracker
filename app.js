@@ -1,12 +1,12 @@
 'use strict';
 
-const VERSION='14.14.15';
+const VERSION='14.14.16';
 const STORAGE_KEY='activateBadgeTracker_v8';
 const MAX_PINS=5;
 const ACTIVATE_SCORES_SYNC_ENABLED=true;
 // These games vary by venue, so an online location needs an exact /games match.
 const VENUE_SPECIFIC_GAME_KEYS=new Set([
-  'Hoops||Trivia','Hide||Connections','Mega Laser||Flash Fire',
+  'Hoops||Trivia','Hoops||Trivial','Hide||Connections','Mega Laser||Flash Fire',
   'Control||Sprint','Strike||Swarm','Scan||Tomb Dash',
   'Grip||Firewall','Grip||Gem Zap','Grip||Drainage'
 ]);
@@ -697,8 +697,20 @@ function applyContentCatalog(){
   syncTrophies();
 }
 
-function activeTrackedBadgeIndices(){
-  return BADGES.map((b,i)=>[b,i]).filter(([b])=>!b?._archived).map(([,i])=>i);
+// Trivia is a different game. When the venue lists it instead of Trivial,
+// past Trivial awards stay in history but do not count towards active goals.
+function legacyTrivialBadgeAtLocation(b,l=activeLocation()){
+  const games=l?.activateGameKeys;
+  return Array.isArray(games) && games.includes('Hoops||Trivia') &&
+    !games.includes('Hoops||Trivial') &&
+    badgeRequirements(b).some(part=>part.games?.includes('Trivial') &&
+      (!part.rooms?.length || part.rooms.includes('Hoops')));
+}
+
+function activeTrackedBadgeIndices(l=activeLocation()){
+  return BADGES.map((b,i)=>[b,i])
+    .filter(([b])=>!b?._archived&&!legacyTrivialBadgeAtLocation(b,l))
+    .map(([,i])=>i);
 }
 
 function replaceDelimitedName(value,oldName,newName){
@@ -1056,7 +1068,7 @@ function ensureLocationShape(l){
 }
 
 function availableAtLocation(b,l=activeLocation()){
-  if(b?._archived||!l)return false;
+  if(b?._archived||!l||legacyTrivialBadgeAtLocation(b,l))return false;
   const type=b?.availabilityType||defaultBadgeAvailabilityType(b,b?.room,b?.game);
 
   // Any Room includes venue-relative rules such as Riddle 7.0.
@@ -1075,7 +1087,7 @@ function availableHere(b){
 }
 
 function platinumProgressForLocation(l=activeLocation()){
-  const tracked=activeTrackedBadgeIndices();
+  const tracked=activeTrackedBadgeIndices(l);
   const available=tracked.filter(i=>availableAtLocation(BADGES[i],l));
   const earnedAvailable=available.filter(i=>!!state.earned[i]);
   const target=available.length;
@@ -1140,7 +1152,7 @@ function trophyProgress(){
 }
 
 function renderHome(){
-  const n=earnedCount(), total=BASE_BADGE_COUNT, pct=total?Math.round(n/total*100):0, l=activeLocation();
+  const n=earnedCount(), l=activeLocation();
   const localPlatinum=platinumProgressForLocation(l);
   const tp=trophyProgress();
   const tpClass=`trophy-${String(tp.name).toLowerCase()}`;
@@ -1193,7 +1205,7 @@ function renderHome(){
         <div class="progress top-gap"><span style="width:${milestonePct}%"></span></div>
 
         <div class="metrics">
-          <div class="metric"><span class="label">Earned global</span><b>${n}</b></div>
+          <div class="metric"><span class="label">Current badges</span><b>${n}</b></div>
           <div class="metric"><span class="label">Platinum here</span><b>${localPlatinum.percent}%</b></div>
           <div class="metric home-location-metric"><span class="label">Location</span><b class="home-location-name">${esc(l.name)}</b></div>
         </div>
@@ -1279,6 +1291,8 @@ function filteredBadgeIndices(){
 
   return BADGES.map((b,i)=>[b,i]).filter(([b,i])=>{
     if(b?._archived)return false;
+    const legacy=legacyTrivialBadgeAtLocation(b);
+    if(legacy&&!state.earned[i])return false;
     const text=JSON.stringify(b).toLowerCase();
     const qok=!q||text.includes(q);
     const roomOk=!room || badgeSpecificRooms(b).includes(room);
@@ -1288,7 +1302,8 @@ function filteredBadgeIndices(){
       ||(status==='pinned'&&state.pins.includes(i));
     const aok=avail==='all'
       ||(avail==='here'&&availableHere(b))
-      ||(avail==='away'&&!availableHere(b));
+      ||(avail==='away'&&!legacy&&!availableHere(b))
+      ||(avail==='legacy'&&legacy);
     return qok&&roomOk&&sok&&aok;
   }).map(([,i])=>i);
 }
@@ -1341,7 +1356,7 @@ function renderBadges(){
       <span class="tag">${isEasterEggBadge(b)?'Badge • Easter Egg':isRiddleBadge(b)?'Badge • Riddle':'Badge'}</span>
       <span class="tag">${esc(badgeScopeLabel(b))}</span>
       ${awardTermsChanged(i)?'<span class="tag award-legacy-tag">Earned under earlier terms</span>':''}
-       <span class="tag availability-tag ${availableHere(b)?'ok':'away'}">${availableHere(b)?'Available here':'Other location'}</span>
+       <span class="tag availability-tag ${availableHere(b)?'ok':'away'}">${legacyTrivialBadgeAtLocation(b)?'Legacy · not counted here':availableHere(b)?'Available here':'Other location'}</span>
     </div></div>
     <div class="row"><button type="button" class="mini pin-button ${state.pins.includes(i)?'active':''}" data-pin-badge="${i}" aria-pressed="${state.pins.includes(i)?'true':'false'}" aria-label="${state.pins.includes(i)?'Unpin':'Pin'} ${esc(b.name)}" title="${state.pins.includes(i)?'Unpin badge':'Pin badge'}">${state.pins.includes(i)?'📌':'📍'}</button><button class="mini" data-open-focus-badge="${i}" title="Open badge">›</button></div>
   </article>`).join(''):'<div class="item sub">No badges match those filters.</div>';
@@ -1451,9 +1466,9 @@ function openCompetitiveGame(room,game){
 
 function renderStats(){
   const tracked=activeTrackedBadgeIndices();
-  const n=earnedCount(), here=tracked.filter(i=>availableHere(BADGES[i])&&!state.earned[i]).length, away=tracked.filter(i=>!availableHere(BADGES[i])&&!state.earned[i]).length;
+  const n=earnedCount(), here=tracked.filter(i=>availableHere(BADGES[i])&&!state.earned[i]).length;
   const platinum=platinumProgressForLocation();
-  $('statsCards').innerHTML=`<div class="stat"><span class="label">Earned</span><b>${n}</b></div><div class="stat"><span class="label">Available here</span><b>${here}</b></div><div class="stat"><span class="label">Platinum here</span><b>${platinum.current}/${platinum.target}</b></div><div class="stat"><span class="label">Platinum</span><b>${platinum.percent}%</b></div>`;
+  $('statsCards').innerHTML=`<div class="stat"><span class="label">Current badges</span><b>${n}</b></div><div class="stat"><span class="label">Available here</span><b>${here}</b></div><div class="stat"><span class="label">Platinum here</span><b>${platinum.current}/${platinum.target}</b></div><div class="stat"><span class="label">Platinum</span><b>${platinum.percent}%</b></div>`;
   const byRoom={};BADGES.forEach((b,i)=>{if(state.earned[i])badgeSpecificRooms(b).forEach(r=>byRoom[r]=(byRoom[r]||0)+1)});
   $('roomStats').innerHTML=Object.entries(byRoom).sort((a,b)=>b[1]-a[1]).map(([r,c])=>`<div class="item row between"><span>${esc(r)}</span><b>${c}</b></div>`).join('')||'<div class="item sub">No room-specific badges earned yet.</div>';
   $('historyList').innerHTML=state.history.map(h=>`<div class="item"><b>${esc(BADGES[h.badge]?.name||'Badge')}</b><div class="sub">${esc(h.date||'')}</div></div>`).join('')||'<div class="item sub">No history yet.</div>';
@@ -3673,6 +3688,6 @@ function bindEvents(){
   onClick('resetApp',()=>{if(confirm('Reset all app data?')){state=defaultState();ensureContentState();applyContentCatalog();renderAll();setPlayerSetupOpen(true)}});
 }
 
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=1425',{updateViaCache:'none'}).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=1429',{updateViaCache:'none'}).catch(console.error));
 init();
 installBackGuard();
