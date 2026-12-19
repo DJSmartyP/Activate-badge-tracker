@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION='14.14.20';
+const VERSION='14.14.21';
 const STORAGE_KEY='activateBadgeTracker_v8';
 const MAX_PINS=5;
 const ACTIVATE_SCORES_SYNC_ENABLED=true;
@@ -2936,9 +2936,16 @@ function renderScoreOverview(entries,progress){
   if(keys.has('Press||Gem Rush'))competitive.add('Press||Gem Rush');
   const known=new Set([...competitive,...rows.map(x=>x.room+'||'+x.game)]);
   if(keys.size&&known.size===keys.size){
-    html+=metric('Activate estimate',(scored+archived)+'/'+(total+competitive.size));
+    html+=retired&&!legacy
+      ? metric('Activate levels available',total+competitive.size)
+      : metric('Activate estimate',(scored+archived)+'/'+(total+competitive.size));
     html+=`<small>Includes ${competitive.size} competitive slots in the total${archived?' and '+archived+' archived Trivial wins in levels beaten':''}. Archived points are excluded.</small>`;
   }else if(archived)html+=metric('Archived Trivial wins',archived);
+  if(retired&&!legacy)html+='<small>Fresh syncs omit retired Trivial results. Activate may still count them.</small>';
+  if(location.activateLocationId&&progress.player){
+    const url='https://playactivate.com/scores/'+encodeURIComponent(progress.player)+'/'+encodeURIComponent(location.activateLocationId)+'/scores';
+    html+=`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" style="color:var(--cyan)">View official count ↗</a>`;
+  }
   if(progress.importedAt&&!progress.scoreVersion)html+='<small>Sync again to refresh scores saved by older versions.</small>';
   $('scoreOverview').innerHTML=html;
 }
@@ -3101,7 +3108,7 @@ function renderLevels(){
         if(levelMode==='highscore')return;
         if(levelMode==='complete'&&!played)return;
         if(levelMode==='incomplete'&&played)return;
-        totalLevels++; if(played)completeLevels++;
+        // Competitive participation counts in Games only.
       }
 
       gameBlocks.push(`
@@ -3135,7 +3142,7 @@ function renderLevels(){
   }else if(levelMode==='highscore'){
     $('levelsSummary').textContent=`${venueHighScores} venue high score${venueHighScores===1?'':'s'} • ${esc(activeLocation().name)}`;
   }else{
-    $('levelsSummary').textContent=`${completeLevels}/${totalLevels} complete • ${venueHighScores} venue high score${venueHighScores===1?'':'s'} • ${esc(activeLocation().name)}`;
+    $('levelsSummary').textContent=`${completeLevels}/${totalLevels} cooperative levels • ${venueHighScores} venue high score${venueHighScores===1?'':'s'} • ${esc(activeLocation().name)}`;
   }
 
   $('levelsImportInfo').textContent=progress.importedAt
@@ -3760,6 +3767,6 @@ function bindEvents(){
   onClick('resetApp',()=>{if(confirm('Reset all app data?')){state=defaultState();ensureContentState();applyContentCatalog();renderAll();setPlayerSetupOpen(true)}});
 }
 
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=1430',{updateViaCache:'none'}).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=1431',{updateViaCache:'none'}).catch(console.error));
 init();
 installBackGuard();
