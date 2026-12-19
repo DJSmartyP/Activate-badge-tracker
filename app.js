@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION='14.14.16';
+const VERSION='14.14.20';
 const STORAGE_KEY='activateBadgeTracker_v8';
 const MAX_PINS=5;
 const ACTIVATE_SCORES_SYNC_ENABLED=true;
@@ -737,6 +737,7 @@ function mergeGameProgress(a={},b={}){
     const old=levels[n]||{};
     levels[n]={
       ...old,...v,
+      personalBest:Math.max(old.personalBest||0,v?.personalBest||0,old.score||0,v?.score||0),
       score:Math.max(Number(old.score)||0,Number(v?.score)||0),
       topScore:Math.max(Number(old.topScore)||0,Number(v?.topScore)||0),
       complete:!!old.complete||!!v?.complete
@@ -2326,6 +2327,12 @@ function mergeOnlineLocation(remoteLocation,venueGames,locationId=onlineLocation
   return imported;
 }
 
+// Preserve the best observed result separately from the latest player score.
+function syncedLevel(old,score,topScore){
+  return {...old,score,topScore,complete:score>0,
+    personalBest:Math.max(Number(old.personalBest)||0,Number(old.score)||0,score)};
+}
+
 function importOnlineProgress(locationRecord,playerData,playerName){
   const prior=state.levelProgressByLocation[locationRecord.id]||emptyLevelProgress();
   const progress={...prior,games:{...(prior.games||{})},competitive:{...(prior.competitive||{})}};
@@ -2336,21 +2343,20 @@ function importOnlineProgress(locationRecord,playerData,playerName){
     const level=Number(score.levelId)+1;
     if(!room||!game||!Number.isInteger(level)||level<1)continue;
     const key=`${room}||${game}`;
-    const gameProgress=progress.games[key]||{room,game,levels:{}};
+    const gameProgress={...(progress.games[key]||{room,game,levels:{}})};
     const old=gameProgress.levels?.[level]||{};
     const remoteScore=Math.max(0,Number(score.highScore)||0);
     const topScore=Math.max(0,Number(score.topScore)||0);
-    gameProgress.levels={...(gameProgress.levels||{}),[level]:{
-      score:Math.max(Number(old.score)||0,remoteScore),
-      topScore:topScore||Number(old.topScore)||0,
-      complete:remoteScore>0||!!old.complete
-    }};
+    // A venue-only row has no player result. Avoid erasing saved scores on a partial response.
+    const current=score.hasPlayerScore===false ? Number(old.score)||0 : remoteScore;
+    gameProgress.levels={...gameProgress.levels,[level]:syncedLevel(old,current,topScore||Number(old.topScore)||0)};
     progress.games[key]=gameProgress;
     if(gameProgress.levels[level].complete)completed++;
   }
   progress.importedAt=new Date().toISOString();
   progress.player=playerName;
   progress.source='Activate-scores.ca live sync';
+  progress.scoreVersion=2;
   progress.lastImportReport=null;
   state.levelProgressByLocation[locationRecord.id]=progress;
   return completed;
@@ -2497,6 +2503,7 @@ async function syncActivatePlayer(rawName,{preferredLocationId=null}={}){
     const game=gamesById.get(String(score?.gameId));
     return {
       ...score,
+      hasPlayerScore:playerScoresByLevel.has(key) && score.highScore!=null,
       gameName:String(game?.name||'').trim(),
       roomName:String(game?.room?.name||'').trim(),
       topScore:venueHighByLevel.get(`${score?.gameId}||${score?.levelId}`)||0
@@ -2774,13 +2781,13 @@ function importScores(t){
       const wasComplete=!!old.complete;
       const oldHigh=oldScore>0&&oldTopScore>0&&oldScore===oldTopScore;
 
-      const score=Math.max(oldScore,csvScore);
+      const score=String(r[i+1]??'').trim()==='' ? oldScore : csvScore;
       const topScore=csvTopScore||oldTopScore;
-      const complete=csvScore>0||wasComplete;
+      const complete=score>0;
       const newHigh=score>0&&topScore>0&&score===topScore;
       const label=csvChangeLabel(room,game,level);
 
-      levels[level]={score,topScore,complete};
+      levels[level]=syncedLevel(old,score,topScore);
 
       if(complete){
         totalCompleted++;
@@ -2815,6 +2822,7 @@ function importScores(t){
   progress.importedAt=importedAt;
   progress.player=player;
   progress.source='Activate-scores.ca';
+  progress.scoreVersion=2;
 
   if(player){
     // The player identity embedded in the imported Activate-scores CSV
@@ -2896,17 +2904,78 @@ function gamePlayEntries(){
   }).sort((a,b)=>a.room.localeCompare(b.room)||a.game.localeCompare(b.game)||a.mode.localeCompare(b.mode));
 }
 
+function scoreRows(entries){
+  return entries.filter(x=>x.mode==='cooperative').map(({room,game,levels})=>{
+    const count=levelCountForGame(room,game);
+    const missing=[];
+    let points=0;
+    for(let n=1;n<=count;n++){
+      const score=Number(levels[n]?.score)||0;
+      if(score>0)points+=score;
+      else missing.push(n);
+    }
+    return {room,game,count,missing,points};
+  });
+}
+
+function renderScoreOverview(entries,progress){
+  const location=activeLocation();
+  const keys=new Set(location.activateGameKeys||[]);
+  const offered=entries.filter(x=>!keys.size||keys.has(x.room+'||'+x.game));
+  const rows=scoreRows(offered);
+  const sum=fn=>rows.reduce((n,row)=>n+fn(row),0);
+  const total=sum(r=>r.count), scored=total-sum(r=>r.missing.length);
+  const retired=keys.has('Hoops||Trivia')&&!keys.has('Hoops||Trivial');
+  const legacy=retired?progress.games['Hoops||Trivial']:null;
+  const archived=Object.values(legacy?.levels||{}).filter(l=>l.score>0||l.complete).length;
+  const metric=(label,value)=>`<div><span class="sub">${label}</span><strong>${value}</strong></div>`;
+  let html=metric('Score',sum(r=>r.points).toLocaleString('en-GB'))+metric('Cooperative',scored+'/'+total);
+  // The Scores feed does not expose Activate's official counter. Estimate only
+  // when all venue games are classified, including competitive-only Gem Rush.
+  const competitive=new Set(offered.filter(x=>x.mode==='competitive').map(x=>x.room+'||'+x.game));
+  if(keys.has('Press||Gem Rush'))competitive.add('Press||Gem Rush');
+  const known=new Set([...competitive,...rows.map(x=>x.room+'||'+x.game)]);
+  if(keys.size&&known.size===keys.size){
+    html+=metric('Activate estimate',(scored+archived)+'/'+(total+competitive.size));
+    html+=`<small>Includes ${competitive.size} competitive slots in the total${archived?' and '+archived+' archived Trivial wins in levels beaten':''}. Archived points are excluded.</small>`;
+  }else if(archived)html+=metric('Archived Trivial wins',archived);
+  if(progress.importedAt&&!progress.scoreVersion)html+='<small>Sync again to refresh scores saved by older versions.</small>';
+  $('scoreOverview').innerHTML=html;
+}
+
+function renderMissingLevels(entries=progressEntries()){
+  const room=$('gapRoom'), game=$('gapGame');
+  const rows=scoreRows(entries);
+  const fill=(el,label,choices)=>{
+    const old=el.value;
+    el.replaceChildren(new Option(label,''),...choices.map(name=>new Option(name,name)));
+    if(choices.includes(old))el.value=old;
+  };
+  fill(room,'Choose room',[...new Set(rows.map(r=>r.room))]);
+  const games=rows.filter(r=>r.room===room.value);
+  fill(game,'All games',games.map(r=>r.game));
+  game.disabled=!room.value;
+  const selected=games.filter(r=>!game.value||game.value===r.game);
+  $('gapResults').innerHTML=!room.value
+    ? '<span class="sub">Choose a room to see levels with no recorded score.</span>'
+    : selected.map(row=>`<article><strong>${esc(row.game)}</strong> · ${row.missing.length
+        ? `<span class="sub">${row.missing.length} without a score</span><div class="gapNumbers">${row.missing.map(n=>`<b>${n}</b>`).join('')}</div>`
+        : '<span class="cleared">All levels scored ✓</span>'}</article>`).join('');
+}
+
 function renderLevels(){
   if(!$('levelsList'))return;
 
   const progress=activeLevelProgress();
   if($('levelsImportLocation'))$('levelsImportLocation').textContent=`Progress dataset: ${activeLocation().name}`;
 
+  const entries=progressEntries();
+  renderScoreOverview(entries,progress);
+  renderMissingLevels(entries);
   const roomSel=$('levelsRoom');
   const gameSel=$('levelsGame');
   const currentRoom=roomSel?.value||'';
   const currentGame=gameSel?.value||'';
-  const entries=progressEntries();
   const rooms=[...new Set(entries.map(x=>x.room))].sort();
 
   if(roomSel){
@@ -2989,6 +3058,7 @@ function renderLevels(){
 
         const scoreBits=[];
         if(score>0)scoreBits.push(`Score ${score}`);
+        if(info.personalBest>score)scoreBits.push(`Personal best ${info.personalBest}`);
         if(topScore>0)scoreBits.push(`Venue high ${topScore}`);
 
         levelItems.push(`
@@ -3519,6 +3589,8 @@ function bindEvents(){
     toast('Manual setup is ready');
   });
 
+  onChange('gapRoom',()=>{ $('gapGame').value='';renderMissingLevels(); });
+  onChange('gapGame',()=>renderMissingLevels());
   onChange('levelsRoom',renderLevels);
   onChange('levelsGame',renderLevels);
   onChange('levelsView',renderLevels);
@@ -3688,6 +3760,6 @@ function bindEvents(){
   onClick('resetApp',()=>{if(confirm('Reset all app data?')){state=defaultState();ensureContentState();applyContentCatalog();renderAll();setPlayerSetupOpen(true)}});
 }
 
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=1429',{updateViaCache:'none'}).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=1430',{updateViaCache:'none'}).catch(console.error));
 init();
 installBackGuard();

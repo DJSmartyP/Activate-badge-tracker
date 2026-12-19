@@ -14,6 +14,17 @@
   <link href="https://fonts.googleapis.com/css2?family=Bruno+Ace+SC&amp;family=Tektur:wght@700;800;900&amp;family=Tilt+Neon&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=1418">
   <link rel="stylesheet" href="typography-v1412.css?v=1412">
+<style>
+#scoreOverview{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+#scoreOverview strong{display:block;font-size:1.15rem;font-variant-numeric:tabular-nums}
+#scoreOverview small{color:var(--muted);display:block;flex-basis:100%}
+#missingLevels summary{cursor:pointer;color:var(--cyan);font-weight:700;padding:4px 0}
+#missingLevels select{min-width:0;flex:1 1 135px;max-width:100%;min-height:44px}
+#gapResults article{padding:10px 0;border-top:1px solid var(--line)}
+#gapResults .gapNumbers{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#gapResults b{display:grid;place-items:center;min-width:34px;height:34px;border-radius:10px;color:var(--yellow);background:#ffd34d14;border:1px solid #ffd34d66}
+#gapResults .cleared{color:var(--green)}
+</style>
 </head>
 <body>
 <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
@@ -197,7 +208,17 @@
 </section>
 
 
-<section id="levels" class="view"><div class="section-title"><div><div class="label">Game progress</div><h2>Levels</h2></div><span id="levelsSummary" class="sub"></span></div><div class="card top-gap"><div class="row wrap levels-filter-row">
+<section id="levels" class="view"><div class="section-title"><div><div class="label">Game progress</div><h2>Levels</h2></div><span id="levelsSummary" class="sub"></span></div>
+    <div id="scoreOverview" class="card top-gap"></div>
+    <details class="card top-gap" id="missingLevels" open>
+      <summary>Missing levels</summary>
+      <div class="row wrap top-gap">
+        <select class="select" id="gapRoom" aria-label="Missing levels by room"></select>
+        <select class="select" id="gapGame" aria-label="Missing levels by game"></select>
+      </div>
+      <div id="gapResults" class="top-gap" aria-live="polite"></div>
+    </details>
+    <div class="card top-gap"><div class="row wrap levels-filter-row">
       <select id="levelsRoom" class="select" aria-label="Filter by room"><option value="">All rooms</option></select>
       <select id="levelsGame" class="select levels-game-filter" aria-label="Filter by game" disabled>
         <option value="">Select a room first</option>
@@ -265,7 +286,7 @@
 
 <div class="card">
         <h2>Settings</h2>
-        <p class="sub">Version <strong>14.14.18</strong> — updated room games and venue availability.</p>
+        <p class="sub">Version <strong>14.14.20</strong> — missing levels, current scores and personal bests.</p>
 
         <div class="player-personalisation top-gap">
           <div class="player-name-setting">
@@ -383,7 +404,7 @@
   </div>
 
   <script src="config.js?v=1410"></script>
-  <script src="app.js?v=1429" defer></script>
+  <script src="app.js?v=1430" defer></script>
   <script src="levels-accordion-v1412.js?v=1412" defer></script>
 </body>
 </html>
