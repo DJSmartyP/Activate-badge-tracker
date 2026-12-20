@@ -156,3 +156,43 @@ body:has(.modal.open,.focus-overlay.open,.side-drawer.open){overflow:hidden}
 @media(max-height:520px){#dock button{flex-direction:row;padding:8px 4px}#dock img{width:17px;height:17px}.focus-inner{padding:8px}.focus-overlay-body{padding:4px 0}.focus-title{font-size:26px}}
 @media(min-width:720px){.target-card .tags{margin-top:5px}.detailPane{top:24px;max-height:calc(100dvh - 110px)}.picker{max-height:calc(100dvh - 100px)}}
 #levelsList:has(.gap)>.label:first-child{margin-top:12px}
+
+/* Keep room summaries and score tables visible above the navigation. */
+#levelsList .gap{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:10px 0}
+#levelsList .gap div{gap:4px}
+#levelsList .gap b{min-width:27px}
+.selected-pill{font-size:19px;color:var(--cyan);flex:none}
+#focusPrev{grid-row:2;grid-column:1}
+#focusNext{grid-row:2;grid-column:2}
+#badgeList .checkbtn{border-color:#566982}
+#competitive .section-title .label{display:none}
+#badgeList .target-card{grid-template-columns:40px minmax(0,1fr) auto;column-gap:9px;align-items:start}
+#badgeList .target-card>.row{grid-column:3;grid-row:1;flex-direction:column;gap:2px}
+#badgeList .target-card>.row button{min-width:44px}
+#badgeList .target-card h3{font-size:17px}
+#badgeList .badge-sync-progress-label{font-size:12px}
+#badgeList .target-card .tags{gap:2px 7px}
+#badgeList .target-card .tag{font-size:13px}
+@media(max-width:719px){
+  #badgeList .target-card{display:block;position:relative;padding:14px 0}
+  #badgeList .target-card .checkbtn{position:absolute;left:0;top:11px;min-height:44px;width:40px}
+  #badgeList .target-card>.row{position:absolute;top:11px;right:0;flex-direction:row;gap:0}
+  #badgeList .target-card h3{margin:0 90px 8px 50px;min-height:41px;display:flex;align-items:center}
+  #badgeList .target-card p{margin:4px 0 9px}
+  #badgeList .badge-sync-progress-label{font-size:13px}
+  #badgeList .target-card .tags{margin-top:6px}
+}
+@media(min-width:720px){
+  #focusPrev,#focusNext{grid-row:auto;grid-column:auto}
+  #focusPrev{order:2}#focusNext{order:3}
+  #levelsModeTabs{margin:0;width:58%}
+  #levels>details.card{margin:-48px 0 10px;pointer-events:none}#levels>details.card>*{pointer-events:auto}#levelsModeTabs{position:relative;z-index:1}
+  #levels>details.card summary{width:40%;margin-left:auto;text-align:right}
+  #levels>details.card summary:after{margin-left:10px}
+  #levelsList td,#levelsList th{padding-block:7px}
+  #levelsList details>summary{padding-block:8px}
+  .picker{top:10px}
+  #badgeList .target-card{padding-block:9px}
+}
+@media(min-width:720px) and (max-width:940px){#levelsList .gap{align-items:start;flex-direction:column}}
+@media(prefers-reduced-motion:no-preference){.toast.show{animation:toast-in .18s ease-out}@keyframes toast-in{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}}

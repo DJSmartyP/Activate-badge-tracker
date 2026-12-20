@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION='15.0.1';
+const VERSION='15.0.2';
 const STORAGE_KEY='activateBadgeTracker_preview15';
 const MAX_PINS=5;
 const ACTIVATE_SCORES_SYNC_ENABLED=true;
@@ -1314,7 +1314,7 @@ function drawBadges(){
 
 function renderLocations(){
   const l=activeLocation();
-  const visibleLocations=state.locations.filter(location=>!location.activateLocationId||location.id===l.id||state.levelProgressByLocation?.[location.id]?.importedAt);
+  const visibleLocations=state.locations;
 
   $('selectedVenueBanner').innerHTML=`<span class="label">Current venue</span><strong>${esc(l.name)}</strong>`;
   if($('locationCatalogReview')){
@@ -1326,13 +1326,13 @@ function renderLocations(){
       </div>`:'';
   }
 
-  $('locationList').innerHTML=visibleLocations.map(x=>`<button class="item location-choice ${x.id===l.id?'active selected-location':''}" data-location="${x.id}">
+  $('locationList').innerHTML=visibleLocations.map(x=>`<button class="item location-choice ${x.id===l.id?'active selected-location':''}" ${x.activateLocationId&&x.id!==l.id?'data-venue-sync':'data-location'}="${esc(x.id)}">
     <div class="row between">
       <div>
         <b>${esc(x.name)}</b>
-        <div class="sub">${x.rooms.length} rooms • ${enabledGameNames(x).length} games available</div>
+        <div class="sub">${x.activateLocationId&&x.id!==l.id?'Load venue scores':x.rooms.length+' rooms · '+enabledGameNames(x).length+' games'}</div>
       </div>
-      ${x.id===l.id?'<span class="selected-pill">SELECTED</span>':''}
+      ${x.id===l.id?'<span class="selected-pill" aria-label="Selected">✓</span>':''}
     </div>
   </button>`).join('');
 
@@ -2899,6 +2899,13 @@ function prepareUI(){
     $('filterToggle').setAttribute('aria-expanded',String(!filters.hidden));
   };
   many('[data-status]').forEach(b=>b.onclick=()=>{$('badgeStatus').value=b.dataset.status;renderBadges()});
+  $('locationList').onclick=e=>{
+    const button=e.target.closest('[data-venue-sync]');
+    if(!button)return;
+    setPlayerSetupOpen(true,'locations');
+    const option=many('[data-setup-location]',$('savedLocationChoices')).find(el=>el.dataset.setupLocation===button.dataset.venueSync);
+    option?.click();
+  };
   $('chooseProfile').onclick=()=>$('syncActivatePlayer').click();
   function prefState(){
     many('[data-pref]').forEach(b=>b.classList.toggle('active',$('pref'+b.dataset.pref).open));
@@ -2913,6 +2920,7 @@ function prepareUI(){
     $('venueEditor').open=wideScreen.matches;
     if(wideScreen.matches&&!document.querySelector('.pref[open]'))$('pref0').open=true;
     if(state){renderBadges();renderCompetitive()}
+    closeDrawer();
   };
   $('venueEditor').open=wideScreen.matches;
   wideScreen.addEventListener('change',responsive);
@@ -2938,10 +2946,10 @@ function renderBadges(){
   const filters=[$('targetRoom').value,...['badgeAvailability','badgeStatus'].filter(id=>id==='badgeStatus'?status==='todo':$(id).value!=='all').map(id=>$(id).selectedOptions[0]?.text)].filter(Boolean);
   $('filterToggle').textContent='Filters'+(filters.length?' ('+filters.length+')':'');
   $('badgeCount').textContent+=filters.length?' · '+filters.join(' · '):'';
-  $('pinsFold').hidden=status==='pinned';
+  $('pinsFold').hidden=status==='pinned'||!state.pins.length;
   const cards=many('#badgeList article');
   function select(card){
-    cards.forEach(el=>el.classList.toggle('selected',el===card));
+    cards.forEach(el=>el.classList.toggle('selected',wideScreen.matches&&el===card));
     $('badgePane').hidden=!card;
     if(!card)return;
     const i=chosenBadge=Number(card.dataset.openFocusBadge),b=BADGES[i];
@@ -2978,7 +2986,7 @@ function showCompetition(rows){
     pane.hidden=!el;if(!el)return;
     chosenGame=el.dataset.info;
     const [room,game]=chosenGame.split('||');
-    choices.forEach(b=>b.classList.toggle('selected',b===el));
+    choices.forEach(b=>b.classList.toggle('selected',wideScreen.matches&&b===el));
     pane.innerHTML=`<div class="label">${esc(room)}</div><h2>${esc(game)}</h2><p>${esc(COMPETITIVE_INFO[chosenGame]?.description||'No instructions available yet.')}</p>`;
   }
   choices.forEach(b=>b.onclick=()=>wideScreen.matches?select(b):openCompetitiveGame(...b.dataset.info.split('||')));
@@ -3095,10 +3103,8 @@ function openDrawer(){
   const drawer=$('sideDrawer'),backdrop=$('drawerBackdrop'),btn=$('drawerMenuBtn');
   if(!drawer||!backdrop)return;
   backdrop.hidden=false;
-  requestAnimationFrame(()=>{
-    drawer.classList.add('open');
-    backdrop.classList.add('open');
-  });
+  drawer.classList.add('open');
+  backdrop.classList.add('open');
   drawer.setAttribute('aria-hidden','false');
   btn?.setAttribute('aria-expanded','true');
 }
@@ -3109,7 +3115,7 @@ function closeDrawer(){
   backdrop.classList.remove('open');
   drawer.setAttribute('aria-hidden','true');
   btn?.setAttribute('aria-expanded','false');
-  setTimeout(()=>{if(!drawer.classList.contains('open'))backdrop.hidden=true},220);
+  backdrop.hidden=true;
 }
 function showView(view,opts={}){
   if(!view)return;

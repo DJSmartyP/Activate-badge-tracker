@@ -1,7 +1,7 @@
-const cacheName='tracker-preview-1501';
+const cacheName='tracker-preview-1502';
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const cache=await caches.open(cacheName);
-  await cache.addAll(['./','./app.js?v=1501','./layout.css?v=1501','../config.js?v=1410','../rooms.json','../badges.json']);
+  await cache.addAll(['./','./app.js?v=1502','./layout.css?v=1502','../config.js?v=1410','../rooms.json','../badges.json']);
   await self.skipWaiting();
 })()));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
