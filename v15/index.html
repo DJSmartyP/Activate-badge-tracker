@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <base href="../">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070912">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Activate Tracker · V15 preview</title>
+  <link rel="manifest" href="v15/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png?v=131">
+  <link rel="apple-touch-icon" href="icon-192.png?v=131">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bruno+Ace+SC&amp;family=Tektur:wght@700;800;900&amp;family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="v15/layout.css?v=1501">
+</head>
+<body>
+<div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
+<aside id="sideDrawer" class="side-drawer" aria-hidden="true" aria-label="More sections">
+  <div class="side-drawer-head">
+    <div>
+      <div class="label">Activate Tracker</div>
+      <strong>Menu</strong>
+    </div>
+    <button id="closeDrawer" class="drawer-close" type="button" aria-label="Close navigation">✕</button>
+  </div>
+
+  <nav class="drawer-nav">
+    <button data-view="home"><img class="drawer-icon-img" src="icons/header/home.svg?v=1386" alt=""><span>Home</span></button>
+    <button data-view="badges"><img class="drawer-icon-img" src="icons/badges.svg?v=1386" alt=""><span>Badges</span></button>
+    <button data-view="levels"><img class="drawer-icon-img" src="icons/levels.svg?v=1386" alt=""><span>Levels</span></button>
+    <button data-view="competitive"><img class="drawer-icon-img" src="icons/competitive.svg?v=1386" alt=""><span>Competitive</span></button>
+    <button data-view="locations"><img class="drawer-icon-img" src="icons/locations.svg?v=1386" alt=""><span>Locations</span></button>
+    <button data-view="stats"><img class="drawer-icon-img" src="icons/stats.svg?v=1386" alt=""><span>Stats</span></button>
+    <button data-view="settings"><img class="drawer-icon-img" src="icons/settings.svg?v=1386" alt=""><span>Settings</span></button>
+  </nav>
+</aside>
+
+  <div id="toast" class="toast" aria-live="polite"></div>
+<main class="app">
+<header class="app-header-shell">
+<div class="identity"><div class="mark" aria-hidden="true"><i></i><i></i><i></i></div>
+<div id="brandBanner"><span id="playerBrandName"></span> <strong>Activate Tracker</strong></div>
+<button class="venue" data-view="locations" id="venueLabel"></button></div>
+<div class="page-bar"><h1 id="pageHeaderTitle">Home</h1><span id="pageHeaderSubtitle" hidden></span><span id="byline"></span></div>
+</header>
+<nav id="dock" aria-label="Tracker navigation"></nav>
+    <section id="home" class="view active">
+      
+<div class="hero">
+<div id="homeSummary" class="card"></div>
+<div class="card" id="pinPanel"><div class="row between"><h2>Pinned badges</h2><button class="link" data-view="badges" id="homePinCount">Open</button></div><div id="homePins"></div></div>
+<div class="card" id="recentPanel"><h2>Recent achievements</h2><div id="recent" class="stack"></div></div>
+<details class="card"><summary>All trophies</summary><div id="trophies" class="trophy-grid"></div></details></div>
+<details class="credits"><summary>Community credits</summary><aside class="credits-spotlight" aria-labelledby="communityCreditsTitle">
+        <div class="credits-glow" aria-hidden="true"></div>
+        <div class="credits-heading-row">
+          <div>
+            <div class="credits-kicker">★ Community powered ★</div>
+            <h2 id="communityCreditsTitle">A huge thank you to the people who made this possible</h2>
+          </div>
+          <div class="credits-heart" aria-hidden="true">♥</div>
+        </div>
+        <p class="credits-original-copy">Badge info and insights are from the <strong>Activate Master Document</strong>, created by <strong>Sweaty Spaghetti</strong> and <strong>HaveAHydrox</strong>, and the <strong>Activate Discord</strong>. Badge API endpoint provided by <strong>Gondim</strong>.</p>
+        <p class="credits-thanks">Thank you for sharing your hard work and making Activate Tracker possible.</p>
+      </aside></details></section>
+<section id="badges" class="view">
+  <div class="toolbar">
+    <input aria-label="Search badges" id="badgeSearch" class="field" type="search" placeholder="Search badges">
+<button id="filterToggle" aria-expanded="false" aria-controls="badgeFilters">Filters</button></div>
+<div id="badgeTabs" class="segmented"><button data-status="all">All</button><button data-status="pinned">Pinned</button><button data-status="done">Earned</button></div>
+<div id="badgeFilters" class="card" hidden>
+<select aria-label="Room" id="targetRoom" class="field">
+      <option value="">All rooms</option>
+    </select>
+
+    <select aria-label="Badge status" id="badgeStatus" class="field">
+      <option value="all">All status</option>
+      <option value="todo">Not earned</option>
+      <option value="done">Earned</option>
+      <option value="pinned">Pinned</option>
+    </select>
+
+    <select aria-label="Availability" id="badgeAvailability" class="field">
+      <option value="all">All availability</option>
+      <option value="here">Available here</option>
+      <option value="away">Other location</option>
+      <option value="legacy">Legacy awards</option>
+    </select>
+  </div>
+
+<details id="pinsFold"><summary>Pinned badges <span id="pinCount"></span></summary><div id="pinList"></div></details>
+<div class="split"><div><span class="sub" id="badgeCount"></span><div id="badgeList"></div></div><aside class="card detailPane" id="badgePane"></aside></div>
+  <footer class="view-credit-footer">Badge info and insights are from the <strong>Activate Master Document</strong>, created by <strong>Sweaty Spaghetti</strong> and <strong>HaveAHydrox</strong>, and the <strong>Activate Discord</strong>. Badge API endpoint provided by <strong>Gondim</strong>.</footer>
+</section>
+
+
+
+
+<section id="locations" class="view">
+  <div class="location-layout">
+    <div>
+      <div class="row between"><h2>Locations</h2><button class="btn primary" id="addLocation">+ Add</button></div>
+      <div id="selectedVenueBanner" class="selected-venue-banner"></div>
+      <div id="locationCatalogReview"></div>
+      <div id="locationList" class="stack"></div>
+    </div>
+    <details id="venueEditor" class="card"><summary>Manage venue</summary>
+      <label class="label" for="locationName">Location name</label>
+      <input id="locationName" class="field">
+
+      <div class="section-title">
+        <h2>Which rooms are here?</h2>
+        <span class="sub">Loaded automatically when available</span>
+      </div>
+      <details class="help"><summary>How this works</summary><p>Select an Activate venue to load its rooms. For a manual location, use the exact Activate venue name. You can still adjust the rooms here.</p></details>
+      <div id="locationRooms" class="toggle-grid"></div>
+
+      <div class="section-title">
+        <h2>Games assumed available</h2>
+        <span class="sub">Automatically inferred from those rooms</span>
+      </div>
+      <details class="help"><summary>How this works</summary><p>All known games for a selected room are assumed available. Tap a game only if it has been removed or is unavailable at this venue.</p></details>
+      <div id="locationGamesAuto" class="stack"></div>
+
+      <div class="row wrap top-gap">
+        <button class="btn ghost" id="allRooms">Select all rooms</button>
+        <button class="btn ghost" id="clearRooms">Clear rooms</button>
+        <button class="btn danger" id="deleteLocation">Delete location</button>
+      </div>
+    </details>
+  </div>
+  <footer class="view-credit-footer">Badge info and insights are from the <strong>Activate Master Document</strong>, created by <strong>Sweaty Spaghetti</strong> and <strong>HaveAHydrox</strong>, and the <strong>Activate Discord</strong>. Badge API endpoint provided by <strong>Gondim</strong>.</footer>
+</section>
+
+<section id="competitive" class="view">
+  <div class="section-title">
+    <div><div class="label">Competitive games</div><h2>Available at this location</h2></div>
+    <span id="competitiveCount" class="pill"></span>
+  </div>
+
+  <div class="toolbar comp-toolbar">
+    <input aria-label="Search games" id="competitiveSearch" class="field" type="search" placeholder="Filter by game name">
+    <select aria-label="Filter competitive games by room" id="competitiveRoom" class="field">
+      <option value="">All rooms</option>
+    </select>
+    <select aria-label="Played status" id="competitivePlayed" class="field">
+      <option value="all">All</option>
+      <option value="notplayed">Not played</option>
+      <option value="played">Played</option>
+    </select>
+  </div>
+
+<div class="split"><div id="competitiveList"></div><aside class="card detailPane" id="compPane"></aside></div>
+  <footer class="view-credit-footer">Badge info and insights are from the <strong>Activate Master Document</strong>, created by <strong>Sweaty Spaghetti</strong> and <strong>HaveAHydrox</strong>, and the <strong>Activate Discord</strong>. Badge API endpoint provided by <strong>Gondim</strong>.</footer>
+</section>
+
+
+<section id="levels" class="view">
+<div class="segmented" id="levelsModeTabs"><button data-levels-mode="missing">Missing</button><button data-levels-mode="levels">Scores</button><button data-levels-mode="games">Games</button></div>
+<details class="card top-gap"><summary>Score and official count</summary><div id="scoreOverview"></div></details><div class="levelLayout"><aside class="picker"><div class="pair">
+<select id="levelsRoom" class="select" aria-label="Filter by room"><option value="">All rooms</option></select>
+      <select id="levelsGame" class="select levels-game-filter" aria-label="Filter by game" disabled>
+        <option value="">Select a room first</option>
+      </select>
+      <select id="levelsSort" class="select" aria-label="Sort levels and games">
+        <option value="room-game">Room, then game</option>
+        <option value="game-room">Game A–Z</option>
+        <option value="status">Status</option>
+      </select>
+      <select aria-label="Score filter" id="levelsView" class="select">
+        <option value="all">All levels</option>
+        <option value="incomplete">Incomplete</option>
+        <option value="complete">Complete</option>
+        <option value="highscore">Venue high scores</option>
+      </select>
+      <select id="gamesView" class="select hidden" aria-label="Filter games by played status">
+        <option value="all">All games</option>
+        <option value="played">Played</option>
+        <option value="unplayed">Not played</option>
+      </select>
+</div><div id="gameRail"></div></aside>
+<div><div class="row between"><span class="sub" id="levelsSummary"></span><button id="expandGames" class="link">Expand all</button></div>
+<div id="levelsList"></div>
+
+</div></div><footer class="view-credit-footer">Badge info and insights are from the <strong>Activate Master Document</strong>, created by <strong>Sweaty Spaghetti</strong> and <strong>HaveAHydrox</strong>, and the <strong>Activate Discord</strong>. Badge API endpoint provided by <strong>Gondim</strong>.</footer></section>
+<section id="stats" class="view">
+      <div id="statsCards" class="stats-grid"></div>
+      <div class="hero top-gap">
+        <div class="card"><h2>Earned by room</h2><div id="roomStats" class="stack"></div></div>
+        <div class="card"><h2>Achievement history</h2><div id="historyList" class="stack"></div></div>
+      </div>
+      <footer class="view-credit-footer">Badge info and insights are from the <strong>Activate Master Document</strong>, created by <strong>Sweaty Spaghetti</strong> and <strong>HaveAHydrox</strong>, and the <strong>Activate Discord</strong>. Badge API endpoint provided by <strong>Gondim</strong>.</footer>
+    </section>
+
+    <section id="settings" class="view">
+
+<div class="settingsGrid"><nav id="preferences"><button data-pref="0">Player</button><button data-pref="1">Synchronisation</button><button data-pref="2">Data management</button><button data-pref="3">Catalogue</button><button data-pref="4">About</button></nav><div><details class="card pref" id="pref0" name="prefs" open><summary>Player</summary><div class="player-personalisation top-gap">
+          <div class="player-name-setting">
+            <label class="label" for="playerDisplayName">Player name</label>
+            <input id="playerDisplayName" class="field" type="text" maxlength="32" autocomplete="name" placeholder="Enter player name">
+          </div>
+          <div class="player-colour-setting">
+            <label class="label" for="playerBrandColor">Player colour</label>
+            <input id="playerBrandColor" class="player-colour-picker" type="color" value="#FF4FB3" aria-label="Choose player name colour">
+          </div>
+        </div>
+        <button id="chooseProfile">Choose player and venue</button></details><details class="card pref" id="pref1" name="prefs" ><summary>Synchronisation</summary><div class="settings-import-block">
+<div class="card"><h3>Sync Activate Scores</h3><p class="sub">Choose one player and one venue at a time. Only the selected venue’s games, scores and room high scores are loaded, keeping requests safely within the API limit. Earned badges carry across locations.</p><div class="row wrap"><button id="syncActivatePlayer" class="btn primary" type="button">Choose player and venue</button><label class="btn">CSV fallback<input id="importScoresCsv" type="file" hidden></label></div><div id="playerSyncInfo" class="sub top-gap"></div><div id="levelsImportInfo" class="sub top-gap"></div><div id="csvImportReport" class="csv-import-report hidden" aria-live="polite"></div></div>
+</div>
+
+</details><details class="card pref" id="pref2" name="prefs" ><summary>Data management</summary><div class="row wrap"><button class="btn primary icon-label-btn" id="exportBackup"><img src="icons/backup.svg" alt="">Backup app data</button>
+          <label class="btn icon-label-btn"><img src="icons/restore.svg" alt="">Restore app data<input id="importBackup" type="file" accept="application/json" hidden></label>
+          </div><hr><div class="row wrap"><button id="clearLevelProgress" class="btn danger">Clear imported progress</button><button class="btn danger" id="resetApp">Reset app data</button>
+        </div>
+</details><details class="card pref" id="pref3" name="prefs" ><summary>Catalogue</summary><div class="card top-gap content-manager-card">
+  <div class="row between content-manager-title-row">
+    <div>
+      <div class="label">Master catalogue</div>
+      <h2>Manage Rooms, Games &amp; Badges</h2>
+    </div>
+    <span id="contentManagerCount" class="pill"></span>
+  </div>
+  <p class="sub">Edit the master catalogue without rebuilding the app. Badge achievements are global across Locations. Requirement edits never revoke an earned badge, and archived items keep historical progress.</p>
+
+  <div class="segmented content-manager-tabs" role="group" aria-label="Content type">
+    <button type="button" class="seg-btn active" data-content-tab="rooms">Rooms</button>
+    <button type="button" class="seg-btn" data-content-tab="games">Games</button>
+    <button type="button" class="seg-btn" data-content-tab="badges">Badges</button>
+  </div>
+
+  <div class="content-manager-controls top-gap">
+    <input id="contentSearch" class="field" type="search" placeholder="Search catalogue">
+    <label class="content-show-archived"><input id="contentShowArchived" type="checkbox"> Show archived</label>
+    <button id="contentAddBtn" class="btn primary" type="button">+ Add room</button>
+  </div>
+
+  <div id="contentManagerList" class="content-manager-list top-gap"></div>
+</div>
+
+</details><details class="card pref" id="pref4" name="prefs" ><summary>About</summary><p>Activate Tracker · V15 preview</p><p class="sub">Changes here stay in this preview. Use Backup app data to keep a copy.</p><p>Prizes and rewards vary by region.</p><aside class="credits-spotlight" aria-labelledby="aboutCreditsTitle">
+        <div class="credits-glow" aria-hidden="true"></div>
+        <div class="credits-heading-row">
+          <div>
+            <div class="credits-kicker">★ Community powered ★</div>
+            <h2 id="aboutCreditsTitle">A huge thank you to the people who made this possible</h2>
+          </div>
+          <div class="credits-heart" aria-hidden="true">♥</div>
+        </div>
+        <p class="credits-original-copy">Badge info and insights are from the <strong>Activate Master Document</strong>, created by <strong>Sweaty Spaghetti</strong> and <strong>HaveAHydrox</strong>, and the <strong>Activate Discord</strong>. Badge API endpoint provided by <strong>Gondim</strong>.</p>
+        <p class="credits-thanks">Thank you for sharing your hard work and making Activate Tracker possible.</p>
+      </aside></details></div></div>
+      <footer class="view-credit-footer">Badge info and insights are from the <strong>Activate Master Document</strong>, created by <strong>Sweaty Spaghetti</strong> and <strong>HaveAHydrox</strong>, and the <strong>Activate Discord</strong>. Badge API endpoint provided by <strong>Gondim</strong>.</footer>
+    </section>
+  </main>
+
+<div id="playerSetupModal" class="modal player-setup-modal" aria-hidden="true">
+  <div class="sheet player-setup-sheet" role="dialog" aria-modal="true" aria-labelledby="playerSetupTitle">
+    <div class="label">Activate Tracker · V15 preview</div>
+    <h2 id="playerSetupTitle">Connect your player</h2>
+    <p id="playerSetupLead" class="sub">Please enter your Activate username to configure your tracker.</p>
+    <div id="savedPlayerChoices" class="player-choice-list stack hidden"></div>
+    <div id="savedLocationChoices" class="player-choice-list stack hidden"></div>
+    <form id="playerSetupForm" class="player-setup-form">
+      <label class="label" for="activatePlayerName">Activate player name</label>
+      <input id="activatePlayerName" class="field" type="text" maxlength="64" autocomplete="off" placeholder="e.g. DJ Smarty" required>
+      <div id="playerSetupStatus" class="player-setup-status sub" aria-live="polite"></div>
+      <div class="row wrap top-gap">
+        <button id="playerSetupSubmit" class="btn primary" type="submit">Find my player</button>
+        <button id="playerSetupManual" class="btn ghost" type="button">Set up manually instead</button>
+      </div>
+    </form>
+    <div id="playerSetupLoading" class="player-setup-loading hidden" role="status" aria-live="polite">
+      <span class="player-setup-spinner" aria-hidden="true"></span>
+      <strong id="playerSetupLoadingText">Refreshing your tracker…</strong>
+    </div>
+    <div id="playerSetupFooter" class="row wrap top-gap hidden">
+      <button id="playerSetupAdd" class="btn ghost" type="button">Add another player</button>
+      <button id="playerSetupOffline" class="btn ghost hidden" type="button">Open saved data</button>
+    </div>
+  </div>
+</div>
+
+<div id="contentEditorModal" class="modal" aria-hidden="true">
+  <div class="sheet content-editor-sheet">
+    <div class="row between">
+      <div>
+        <div class="label">Content manager</div>
+        <h2 id="contentEditorTitle">Edit item</h2>
+        <div id="contentEditorSubtitle" class="sub"></div>
+      </div>
+      <button id="closeContentEditor" class="iconbtn" type="button" aria-label="Close content editor">✕</button>
+    </div>
+
+    <div id="contentEditorBody" class="content-editor-body top-gap"></div>
+
+    <div class="content-editor-actions top-gap">
+      <button id="contentArchiveBtn" class="btn danger" type="button" hidden>Archive</button>
+      <div class="row wrap">
+        <button id="contentCancelBtn" class="btn ghost" type="button">Cancel</button>
+        <button id="contentSaveBtn" class="btn primary" type="button">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="badgeModal" class="modal">
+    <div class="sheet">
+      <div class="row between"><h2 id="modalTitle"></h2><button id="closeModal" class="iconbtn">✕</button></div>
+      <div id="modalBody"></div>
+      <div class="row wrap top-gap">
+        <button id="modalEarn" class="btn success"></button>
+        <button id="modalPin" class="btn"></button>
+      </div>
+    </div>
+  </div>
+
+
+  <div id="competitiveModal" class="modal">
+    <div class="sheet comp-sheet">
+      <div class="row between">
+        <div>
+          <div class="label">Competitive game</div>
+          <h2 id="competitiveModalTitle"></h2>
+        </div>
+        <button id="closeCompetitiveModal" class="iconbtn">✕</button>
+      </div>
+      <div id="competitiveModalBody"></div>
+    </div>
+  </div>
+
+  <div id="focusOverlay" class="focus-overlay">
+    <div class="focus-inner">
+      <div class="row between focus-topbar">
+        <div><div id="focusContextLabel" class="label">Badge</div><span id="focusPosition" class="sub"></span></div>
+        <button id="closeFocusOverlay" class="iconbtn">✕ Close</button>
+      </div>
+      <div id="focusOverlayBody" class="focus-overlay-body"></div>
+      <div class="focus-actions"><button id="focusDismiss" class="btn ghost">← Back</button>
+        <button id="focusComplete" class="btn success">Mark badge earned</button>
+        <button id="focusNext" class="btn primary">Next →</button>
+        <button id="focusPrev" class="btn">← Previous</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js?v=1410"></script>
+  <script src="v15/app.js?v=1501" defer></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>V15 layout review</title>
+<style>body{margin:0;background:#030814;color:#dfefff;font:15px system-ui;text-align:center}header{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;padding:12px}button,a{font:inherit;color:#7ff4ec;background:#18253b;border:0;padding:10px 14px;border-radius:9px;cursor:pointer}button[aria-pressed=true]{color:#071224;background:#63f3db}iframe{border:1px solid #30405b;display:block;transform-origin:top left;background:#090f1d;border-radius:18px}main{margin:auto;overflow:hidden}</style>
+<header><button data-size="360">Cover</button><button data-size="760">Unfolded</button><button data-size="1280">Desktop</button><a href="./">Open V15</a></header>
+<main><iframe src="./" title="Activate Tracker V15"></iframe></main>
+<script>
+const frame=document.querySelector('iframe'),panel=document.querySelector('main'),buttons=document.querySelectorAll('button');
+let w=360;
+function fit(){
+  const h=w===760?820:w===360?780:900,scale=Math.min(1,(innerWidth-14)/(w+2),(innerHeight-panel.offsetTop-8)/(h+2));
+  frame.width=w;frame.height=h;frame.style.transform='scale('+scale+')';
+  panel.style.width=(w+2)*scale+'px';panel.style.height=(h+2)*scale+'px';
+  buttons.forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.size)===w)));
+}
+buttons.forEach(b=>b.onclick=()=>{w=Number(b.dataset.size);fit()});window.onresize=fit;fit()
+</script></html>
