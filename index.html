@@ -14,6 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Bruno+Ace+SC&amp;family=Tektur:wght@700;800;900&amp;family=Tilt+Neon&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=1418">
   <link rel="stylesheet" href="typography-v1412.css?v=1412">
+  <link rel="stylesheet" href="toc-totals.css?v=1">
 <style>
 #scoreOverview{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
 #scoreOverview strong{display:block;font-size:1.15rem;font-variant-numeric:tabular-nums}
@@ -105,6 +106,7 @@
           <div id="homePins" class="stack"></div>
         </div>
       </div>
+      <section id="tocScoreCard" class="card toc-score-card top-gap" aria-label="Tournament of Champions score totals" hidden></section>
       <div class="section-title"><h2>Trophies</h2><span class="sub">Badge-count progress only</span></div>
       <div id="trophies" class="trophy-grid"></div>
       <div class="section-title"><h2>Recent achievements</h2></div>
@@ -404,7 +406,8 @@
   </div>
 
   <script src="config.js?v=1410"></script>
-  <script src="app.js?v=1431" defer></script>
+  <script src="toc-totals.js?v=1" defer></script>
+  <script src="app.js?v=1432" defer></script>
   <script src="levels-accordion-v1412.js?v=1412" defer></script>
 </body>
 </html>

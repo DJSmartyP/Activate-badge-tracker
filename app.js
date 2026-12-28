@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION='14.14.21';
+const VERSION='14.14.22';
 const STORAGE_KEY='activateBadgeTracker_v8';
 const MAX_PINS=5;
 const ACTIVATE_SCORES_SYNC_ENABLED=true;
@@ -49,6 +49,7 @@ const defaultState=()=>({
   history:[],
   levelProgress:{games:{},competitive:{},importedAt:null,player:null},
   levelProgressByLocation:{},
+  officialScoreTotalsByLocation:{},
   locations:[{id:'home',name:'My Activate',rooms:[],games:[],roomCopies:{},roomInstances:[],venueMap:{Entrance:{front:null,left:null,right:null,back:null},Exit:{front:null,left:null,right:null,back:null}}}],
   activeLocation:'home'
 });
@@ -56,8 +57,9 @@ const defaultState=()=>({
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function playerKey(value){return normalisePlayerName(value).toLowerCase()}
-const PLAYER_STATE_FIELDS=['playerName','playerBrandColor','playerProfile','locations','activeLocation','earned','badgeProgress','badgeAwards','history','trophies','pins','notes','levelProgressByLocation'];
+const PLAYER_STATE_FIELDS=['playerName','playerBrandColor','playerProfile','locations','activeLocation','earned','badgeProgress','badgeAwards','history','trophies','pins','notes','levelProgressByLocation','officialScoreTotalsByLocation'];
 function profileSnapshot(){
+  ensureOfficialTotalsStore();
   const snapshot={};
   PLAYER_STATE_FIELDS.forEach(field=>snapshot[field]=structuredClone(state[field]));
   snapshot.name=normalisePlayerName(state.playerProfile?.name||state.playerName);
@@ -1036,7 +1038,7 @@ function loadState(){
   if(state.playerName===undefined || state.playerName===null)state.playerName='';
   state.playerName=normalisePlayerName(state.playerName);
   state.playerBrandColor=validPlayerBrandColor(state.playerBrandColor);
-  state.locations.forEach(ensureLocationShape);ensureContentState();ensureTrophyState();state.badgeAwards=state.badgeAwards||{};ensureLevelProgressStore();activeLevelProgress();
+  state.locations.forEach(ensureLocationShape);ensureOfficialTotalsStore();ensureContentState();ensureTrophyState();state.badgeAwards=state.badgeAwards||{};ensureLevelProgressStore();activeLevelProgress();
   const importedPlayer=Object.values(state.levelProgressByLocation||{}).find(p=>normalisePlayerName(p?.player))?.player;
   if(!state.playerProfile && importedPlayer){
     state.playerProfile={name:normalisePlayerName(importedPlayer),source:'CSV import',syncedAt:null};
@@ -1932,7 +1934,7 @@ function toggleContentArchived(type,id){
   }
 }
 
-function renderAll(){ensureLevelProgress();renderPlayerBrand();renderHome();renderBadges();renderLocations();renderCompetitive();renderLevels();renderStats();renderContentManager();renderPlayerSyncInfo();save()}
+function renderAll(){ensureLevelProgress();renderPlayerBrand();renderHome();renderTOCTotals();renderBadges();renderLocations();renderCompetitive();renderLevels();renderStats();renderContentManager();renderPlayerSyncInfo();save()}
 
 function toggleEarn(i){
   if(state.earned[i]){
@@ -2185,6 +2187,81 @@ function exportBackup(){
 }
 
 
+
+function ensureOfficialTotalsStore(){
+  if(!state.officialScoreTotalsByLocation||typeof state.officialScoreTotalsByLocation!=='object'||Array.isArray(state.officialScoreTotalsByLocation))state.officialScoreTotalsByLocation={};
+}
+function tocPlayer(){return normalisePlayerName(state.playerProfile?.name||state.playerName)}
+function annualNetworkVerified(){
+  // Old service workers cached API responses as an offline fallback. Only
+  // trust current-year captures through the new network-only worker or
+  // a browser with no controlling worker.
+  const controller=navigator.serviceWorker?.controller;
+  return !controller||new URL(controller.scriptURL).searchParams.get('v')==='1432';
+}
+function updateOfficialTotals(locationRecord,rawData,player,requestedAt,receivedAt){
+  if(playerKey(tocPlayer())!==playerKey(player))return;
+  ensureOfficialTotalsStore();
+  const id=locationRecord.activateLocationId;
+  const key=locationRecord.id;
+  state.officialScoreTotalsByLocation[key]=ActivateTOC.update(state.officialScoreTotalsByLocation[key],rawData,{
+    player,locationId:id,requestedAt,receivedAt,networkVerified:annualNetworkVerified()
+  });
+}
+function renderTOCTotals(){
+  const el=$('tocScoreCard');if(!el||!state)return;
+  ensureOfficialTotalsStore();
+  const venue=activeLocation(),player=tocPlayer(),id=venue?.activateLocationId;
+  const online=!!(id&&player&&state.playerProfile?.source!=='Manual setup');
+  if(!online){
+    el.hidden=true;return;
+  }
+  el.hidden=false;
+  const m=ActivateTOC.summary(state.officialScoreTotalsByLocation[venue.id],player,id);
+  const num=n=>n==null?'Not synced':n.toLocaleString('en-GB');
+  const date=s=>s?new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(s)):null;
+  const status=m.latestAttempt?.status;
+  const notice=status==='rollover-ambiguous'?'Previous-year total still returned. Waiting for the annual reset to be confirmed.'
+    :status==='cross-year'?'Sync crossed the year boundary. Refresh to verify the new season.'
+    :status==='network-unavailable'?'Refresh failed. Showing last saved totals where available.'
+    :status==='unverified-network'?'Update the tracker to verify fresh annual data.'
+    :status==='scope-mismatch'?'Score response did not match the selected player and venue.'
+    :status==='annual-unavailable'?'Annual score unavailable from Activate.'
+    :status==='all-time-unavailable'?'All-time score unavailable from the latest response.'
+    :!m.current?'Refresh to load this season’s official total.':'';
+  const rank=m.rank==null?'—':'#'+m.rank;
+  const qualifier=m.top30===true?(m.fresh?'In Top 30':'Last verified: In Top 30'):m.top30===false?(m.fresh?'Outside Top 30':'Last verified: Outside Top 30'):'Rank unavailable';
+  const history=m.previous.length?'<details class="toc-history"><summary>Previous years</summary>'+m.previous.map(x=>'<div class="toc-history-row"><b>'+x.year+'</b><span>'+num(x.score)+' pts'+(x.rank?' · #'+x.rank:'')+'</span><small>Last captured '+esc(date(x.capturedAt)||'')+'</small></div>').join('')+'</details>':'';
+  el.innerHTML='<div class="toc-head"><div><div class="label">Tournament of Champions</div><h2>'+esc(venue.name)+' · '+m.year+' season</h2><p class="toc-sub">'+esc(player)+' · Qualifying for spring '+m.tournamentYear+'</p></div><button type="button" class="btn toc-refresh" id="refreshTOCTotals">Refresh scores</button></div>'
+    +'<div class="toc-metrics"><div class="toc-metric toc-annual"><span>Annual score '+m.year+'</span><strong>'+num(m.current?.score)+'</strong><small>'+esc(m.current?date(m.current.capturedAt):'Not verified this year')+'</small></div>'
+    +'<div class="toc-metric"><span>All-time score</span><strong>'+num(m.allTime?.score)+'</strong><small>'+esc(m.allTime?date(m.allTime.capturedAt):'Not verified')+'</small></div>'
+    +'<div class="toc-metric"><span>Annual rank</span><strong>'+esc(rank)+'</strong><small class="'+(m.top30===true&&m.fresh?'toc-qualified':'')+'">'+esc(qualifier)+'</small></div></div>'
+    +(notice?'<p class="toc-notice" role="status">'+esc(notice)+'</p>':'')
+    +history+'<p class="toc-footnote">Official venue totals; annual year inferred from sync date. Year-end rank decides qualification. <a href="https://playactivate.co.uk/tournament-of-champions" target="_blank" rel="noopener noreferrer">TOC rules</a></p>';
+}
+let tocRefreshBusy=false;
+async function refreshTOCTotals(){
+  if(tocRefreshBusy)return;
+  const venue=activeLocation(),player=tocPlayer(),owner=state.activePlayerKey,ownerState=state;
+  if(!venue?.activateLocationId||!player)return;
+  tocRefreshBusy=true;
+  const btn=$('refreshTOCTotals');if(btn){btn.disabled=true;btn.textContent='Refreshing…'}
+  const requestedAt=new Date().toISOString();
+  try{
+    const data=await fetchActivateScores('/api/public/activate/player/'+encodeURIComponent(player)+'/location/'+encodeURIComponent(venue.activateLocationId));
+    if(state!==ownerState||state.activePlayerKey!==owner||state.activeLocation!==venue.id)return;
+    updateOfficialTotals(venue,data,player,requestedAt,new Date().toISOString());save();
+  }catch{
+    if(state===ownerState&&state.activePlayerKey===owner&&state.activeLocation===venue.id){
+      ensureOfficialTotalsStore();
+      state.officialScoreTotalsByLocation[venue.id]=ActivateTOC.failed(state.officialScoreTotalsByLocation[venue.id],{player,locationId:venue.activateLocationId,receivedAt:new Date().toISOString()});
+      save();
+    }
+  }finally{
+    tocRefreshBusy=false;
+    renderTOCTotals();
+  }
+}
 
 function emptyLevelProgress(){
   return {games:{},competitive:{},importedAt:null,player:null,source:null,lastImportReport:null};
@@ -2472,10 +2549,12 @@ async function syncActivatePlayer(rawName,{preferredLocationId=null}={}){
 
   const selectedRemote=remoteLocations.find(location=>String(location.id)===String(preferredLocationId));
   if(!selectedRemote)throw new Error('That venue is not available for this player.');
+  const tocRequestedAt=new Date().toISOString();
   const [data,games]=await Promise.all([
     fetchActivateScores(`/api/public/activate/player/${encoded}/location/${encodeURIComponent(selectedRemote.id)}`),
     fetchActivateScores(`/api/public/activate/location/${encodeURIComponent(selectedRemote.id)}/games`)
   ]);
+  const tocReceivedAt=new Date().toISOString();
   const gameList=Array.isArray(games)?games:[];
   const gamesById=new Map(gameList.map(game=>[String(game?.id),game]));
   const roomIds=[...new Set(gameList.map(game=>Number(game?.room?.id)).filter(Number.isFinite))];
@@ -2518,6 +2597,7 @@ async function syncActivatePlayer(rawName,{preferredLocationId=null}={}){
   const selectedLocation=mergeOnlineLocation(selectedRemote,gameList);
   state.locations=state.locations.map(location=>location.id===selectedLocation.id?selectedLocation:location);
   const completedLevels=importOnlineProgress(selectedLocation,playerData,playerName);
+  updateOfficialTotals(selectedLocation,data,playerName,tocRequestedAt,tocReceivedAt);
   state.activeLocation=selectedLocation.id;
   state.playerProfile={...state.playerProfile,syncedAt:new Date().toISOString()};
   pendingPlayerDiscovery=null;
@@ -2929,7 +3009,7 @@ function renderScoreOverview(entries,progress){
   const legacy=retired?progress.games['Hoops||Trivial']:null;
   const archived=Object.values(legacy?.levels||{}).filter(l=>l.score>0||l.complete).length;
   const metric=(label,value)=>`<div><span class="sub">${label}</span><strong>${value}</strong></div>`;
-  let html=metric('Score',sum(r=>r.points).toLocaleString('en-GB'))+metric('Cooperative',scored+'/'+total);
+  let html=metric('Saved cooperative points',sum(r=>r.points).toLocaleString('en-GB'))+metric('Cooperative',scored+'/'+total);
   // The Scores feed does not expose Activate's official counter. Estimate only
   // when all venue games are classified, including competitive-only Gem Rush.
   const competitive=new Set(offered.filter(x=>x.mode==='competitive').map(x=>x.room+'||'+x.game));
@@ -3301,6 +3381,9 @@ function installBackGuard(){
 }
 
 function bindEvents(){
+  document.addEventListener('click',e=>{if(e.target.closest('#refreshTOCTotals'))void refreshTOCTotals()});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderTOCTotals()});
+  setInterval(()=>{if(!document.hidden&&!tocRefreshBusy)renderTOCTotals()},60000);
   // Pin controls get first refusal in CAPTURE phase.
   // This makes them independent of the clickable badge-card event path.
   document.addEventListener('click',e=>{
@@ -3767,6 +3850,6 @@ function bindEvents(){
   onClick('resetApp',()=>{if(confirm('Reset all app data?')){state=defaultState();ensureContentState();applyContentCatalog();renderAll();setPlayerSetupOpen(true)}});
 }
 
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=1431',{updateViaCache:'none'}).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=1432',{updateViaCache:'none'}).catch(console.error));
 init();
 installBackGuard();
