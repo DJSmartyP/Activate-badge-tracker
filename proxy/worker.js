@@ -60,7 +60,7 @@ export default {
 
     try{
       const upstream=annual
-        ? await fetch(OFFICIAL_ANNUAL+'/api/location/'+annual[1]+'/yearly-leaders',{headers:{Accept:'application/json'},redirect:'error',cache:'no-store'})
+        ? await fetch(OFFICIAL_ANNUAL+'/api/location/'+annual[1]+'/yearly-leaders',{headers:{Accept:'application/json','Cache-Control':'no-cache'},redirect:'manual'})
         : await fetch(UPSTREAM+url.pathname+url.search,{headers:{Accept:'application/json','x-api-key':env.ACTIVATE_API_KEY}});
       return new Response(upstream.body,{
         status:upstream.status,
