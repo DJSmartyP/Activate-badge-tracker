@@ -70,7 +70,7 @@ test('annual board forwards numeric venue only to official route without secret'
   try{
     const response=await worker.fetch(new Request('https://worker.example/api/public/activate/location/92/yearly-leaders',{headers:{Origin:'https://djsmartyp.github.io'}}),{ACTIVATE_API_KEY:'test-key',ACTIVATE_RATE_LIMITER:{limit:async()=>({success:true})}});
     assert.equal(response.status,200);assert.equal(response.headers.get('Access-Control-Allow-Origin'),'https://djsmartyp.github.io');assert.equal(response.headers.get('Cache-Control'),'no-store');
-    assert.equal(forwarded.url,'https://playactivate.com/api/location/92/yearly-leaders');assert.equal(forwarded.options.headers['x-api-key'],undefined);assert.equal(forwarded.options.redirect,'error');
+    assert.equal(forwarded.url,'https://playactivate.com/api/location/92/yearly-leaders');assert.equal(forwarded.options.headers['x-api-key'],undefined);assert.equal(forwarded.options.redirect,'manual');
   }finally{globalThis.fetch=originalFetch}
 });
 test('annual board rejects query, unrelated routes, disallowed origins and non-GET',async()=>{
