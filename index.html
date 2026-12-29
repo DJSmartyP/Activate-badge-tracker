@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#070912">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Activate Tracker</title>
@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Bruno+Ace+SC&amp;family=Tektur:wght@700;800;900&amp;family=Tilt+Neon&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=1418">
   <link rel="stylesheet" href="typography-v1412.css?v=1412">
-  <link rel="stylesheet" href="toc-totals.css?v=1">
+  <link rel="stylesheet" href="toc-totals.css?v=2">
 <style>
 #scoreOverview{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
 #scoreOverview strong{display:block;font-size:1.15rem;font-variant-numeric:tabular-nums}
@@ -44,7 +44,7 @@
     <button data-view="levels"><img class="drawer-icon-img" src="icons/levels.svg?v=1386" alt=""><span>Levels</span></button>
     <button data-view="competitive"><img class="drawer-icon-img" src="icons/competitive.svg?v=1386" alt=""><span>Competitive</span></button>
     <button data-view="locations"><img class="drawer-icon-img" src="icons/locations.svg?v=1386" alt=""><span>Locations</span></button>
-    <button data-view="stats"><img class="drawer-icon-img" src="icons/stats.svg?v=1386" alt=""><span>Stats</span></button>
+    <button data-view="stats"><img class="drawer-icon-img" src="icons/stats.svg?v=1386" alt=""><span>Stats &amp; TOC</span></button>
     <button data-view="settings"><img class="drawer-icon-img" src="icons/settings.svg?v=1386" alt=""><span>Settings</span></button>
   </nav>
 </aside>
@@ -82,20 +82,14 @@
 
 
     <section id="home" class="view active">
-      <aside class="credits-spotlight" aria-labelledby="communityCreditsTitle">
-        <div class="credits-glow" aria-hidden="true"></div>
-        <div class="credits-heading-row">
-          <div>
-            <div class="credits-kicker">★ Community powered ★</div>
-            <h2 id="communityCreditsTitle">A huge thank you to the people who made this possible</h2>
-          </div>
-          <div class="credits-heart" aria-hidden="true">♥</div>
-        </div>
-        <p class="credits-original-copy">Badge info and insights are from the <strong>Activate Master Document</strong>, created by <strong>Sweaty Spaghetti</strong> and <strong>HaveAHydrox</strong>, and the <strong>Activate Discord</strong>. Badge API endpoint provided by <strong>Gondim</strong>.</p>
-        <p class="credits-thanks">Thank you for sharing your hard work and making Activate Tracker possible.</p>
-      </aside>
-      <div class="hero">
+      <div class="home-dashboard-primary">
         <div class="card hero-card" id="homeSummary"></div>
+        <section id="tocScoreCard" class="card toc-score-card toc-home" aria-label="Tournament of Champions summary"></section>
+      </div>
+      <div class="home-quick-actions">
+        <button type="button" class="home-gap-action" data-open-missing-levels><img src="icons/levels.svg?v=1386" alt=""><span><strong>Missing levels</strong><small>Find gaps by room or game</small></span><span aria-hidden="true">›</span></button>
+      </div>
+      <div class="hero home-pins-section">
         <div class="card">
           <div class="row between home-pins-head">
             <div>
@@ -106,11 +100,15 @@
           <div id="homePins" class="stack"></div>
         </div>
       </div>
-      <section id="tocScoreCard" class="card toc-score-card top-gap" aria-label="Tournament of Champions score totals" hidden></section>
       <div class="section-title"><h2>Trophies</h2><span class="sub">Badge-count progress only</span></div>
       <div id="trophies" class="trophy-grid"></div>
       <div class="section-title"><h2>Recent achievements</h2></div>
       <div id="recent" class="stack"></div>
+      <details class="home-attribution">
+        <summary>♥ Community credits</summary>
+        <p>Badge info and insights are from the <strong>Activate Master Document</strong>, created by <strong>Sweaty Spaghetti</strong> and <strong>HaveAHydrox</strong>, and the <strong>Activate Discord</strong>. Badge API endpoint provided by <strong>Gondim</strong>.</p>
+        <p>Thank you for sharing your hard work and making Activate Tracker possible.</p>
+      </details>
     </section>
 
 
@@ -247,6 +245,8 @@
       </select>
     </div></div><div id="levelsList" class="stack top-gap"></div><footer class="view-credit-footer">Badge info and insights are from the <strong>Activate Master Document</strong>, created by <strong>Sweaty Spaghetti</strong> and <strong>HaveAHydrox</strong>, and the <strong>Activate Discord</strong>. Badge API endpoint provided by <strong>Gondim</strong>.</footer></section>
 <section id="stats" class="view">
+      <section id="tocStatsCard" class="card toc-score-card toc-detail" aria-label="Tournament of Champions standings"></section>
+      <div class="section-title"><h2>Badge statistics</h2></div>
       <div id="statsCards" class="stats-grid"></div>
       <div class="hero top-gap">
         <div class="card"><h2>Earned by room</h2><div id="roomStats" class="stack"></div></div>
@@ -407,7 +407,7 @@
 
   <script src="config.js?v=1410"></script>
   <script src="toc-totals.js?v=1" defer></script>
-  <script src="app.js?v=1432" defer></script>
+  <script src="app.js?v=1433" defer></script>
   <script src="levels-accordion-v1412.js?v=1412" defer></script>
 </body>
 </html>
