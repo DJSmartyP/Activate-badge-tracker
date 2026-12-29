@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION='14.14.33';
+const VERSION='14.14.34';
 const STORAGE_KEY='activateBadgeTracker_v8';
 const MAX_PINS=5;
 const ACTIVATE_SCORES_SYNC_ENABLED=true;
@@ -1909,7 +1909,7 @@ function toggleContentArchived(type,id){
   }
 }
 
-function renderAll(){ensureLevelProgress();renderPlayerBrand();renderHome();renderTOCTotals();renderBadges();renderLocations();renderCompetitive();renderLevels();renderStats();renderContentManager();renderPlayerSyncInfo();save()}
+function renderAll(){ensureLevelProgress();renderPlayerBrand();renderHome();renderTOCTotals();renderAnnualVenueBoard();renderBadges();renderLocations();renderCompetitive();renderLevels();renderStats();renderContentManager();renderPlayerSyncInfo();save()}
 
 function toggleEarn(i){
   if(state.earned[i]){
@@ -2172,7 +2172,7 @@ function annualNetworkVerified(){
   // trust current-year captures through the new network-only worker or
   // a browser with no controlling worker.
   const controller=navigator.serviceWorker?.controller;
-  return !controller||new URL(controller.scriptURL).searchParams.get('v')==='1433';
+  return !controller||new URL(controller.scriptURL).searchParams.get('v')==='1434';
 }
 function updateOfficialTotals(locationRecord,rawData,player,requestedAt,receivedAt){
   if(playerKey(tocPlayer())!==playerKey(player))return;
@@ -2230,6 +2230,80 @@ function renderTOCTotals(){
   setTOCMarkup(detail,'<div class="toc-head"><div><div class="label">Tournament of Champions</div><h2 id="tocStandingsHeading" tabindex="-1">'+esc(venue.name)+' · '+m.year+' standings</h2><p class="toc-sub">'+esc(player)+' · Qualifying for spring '+m.tournamentYear+'</p></div><button type="button" class="btn toc-refresh" id="refreshTOCTotals"'+(tocRefreshBusy?' disabled':'')+'>'+(tocRefreshBusy?'Refreshing…':'Refresh scores')+'</button></div>'+metrics+'<p class="toc-meta">'+esc(timestamp)+(m.current&&!m.fresh?' · snapshot':'')+'</p>'
     +(notice?'<p class="toc-notice" role="status">'+esc(notice)+'</p>':'')
     +'<div class="toc-detail-lifetime">'+allTime+lifetimeDate+'</div>'+history+'<p class="toc-footnote">Only annual venue rank counts toward qualification. A Top 30 position now is not a confirmed year-end result. The annual season is inferred from the sync date. <a href="https://playactivate.co.uk/tournament-of-champions" target="_blank" rel="noopener noreferrer">TOC rules ↗</a></p>');
+}
+// Public annual venue standings cached per venue only, never with account data.
+const ANNUAL_BOARD_STORAGE='activateTrackerAnnualBoards_v1';
+const annualBoardRequests=new Map(),annualBoardAttempts=new Map();
+let annualBoardSaved={};
+try{const raw=JSON.parse(localStorage.getItem(ANNUAL_BOARD_STORAGE)||'{}');if(raw&&typeof raw==='object'&&!Array.isArray(raw))annualBoardSaved=raw;}catch{}
+function saveAnnualBoard(record){
+  const entries=Object.values({...annualBoardSaved,[record.venueId]:record})
+    .map(r=>ActivateAnnualBoard.validRecord(r,r?.venueId)).filter(Boolean)
+    .sort((a,b)=>b.capturedAt.localeCompare(a.capturedAt)).slice(0,8);
+  annualBoardSaved=Object.fromEntries(entries.map(r=>[r.venueId,r]));
+  try{localStorage.setItem(ANNUAL_BOARD_STORAGE,JSON.stringify(annualBoardSaved))}catch{}
+}
+function renderAnnualVenueBoard(){
+  const el=$('annualBoardCard');if(!el||!state)return;
+  const venue=activeLocation(),id=String(venue?.activateLocationId||''),player=tocPlayer();
+  const year=ActivateAnnualBoard.yearAt(new Date()),valid=/^\d+$/.test(id)&&!!player&&state.playerProfile?.source!=='Manual setup';
+  const record=valid?ActivateAnnualBoard.current(annualBoardSaved[id],id):null,busy=annualBoardRequests.has(id),attempt=annualBoardAttempts.get(id);
+  const format=n=>n==null?'—':Number(n).toLocaleString('en-GB');
+  const title='<div class="label">Tournament of Champions · This year</div><h2 id="annualBoardHeading" tabindex="-1">'+esc(valid?venue.name+' · '+year+' leaderboard':'Venue leaderboard')+'</h2>';
+  let html='<div class="annual-board-head"><div>'+title+'</div>'+(valid?'<button type="button" class="btn toc-refresh" id="refreshAnnualBoard"'+(busy?' disabled':'')+'>'+(busy?'Loading…':'Refresh leaderboard')+'</button>':'')+'</div>';
+  if(!valid){
+    html+='<p class="toc-sub">Connect an Activate player and venue to load the official annual standings.</p><button type="button" class="btn toc-action" data-view="settings">Connect player ›</button>';
+  }else{
+    const official='https://playactivate.com/scores/'+encodeURIComponent(player)+'/'+encodeURIComponent(id)+'/leaderboard';
+    if(record){
+      const age=Date.now()-Date.parse(record.capturedAt),stale=age>86400000||attempt?.error;
+      const time=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(record.capturedAt));
+      const own=ActivateAnnualBoard.ownRow(record.rows,player),cutoff=ActivateAnnualBoard.cutoff(record.rows),top=record.rows.filter(r=>r.rank<=30),rest=record.rows.filter(r=>r.rank>30);
+      html+='<p class="toc-meta">'+(stale?'Last verified ':'Verified ')+esc(time)+' · '+record.rows.length+' official entries returned</p>';
+      if(attempt?.error)html+='<p class="toc-notice" role="status">Refresh failed. Showing this season’s last verified board.</p>';
+      if(cutoff!==null)html+='<div class="annual-cutoff"><span>Top 30 cutoff · position #30</span><strong>'+format(cutoff)+' pts</strong></div>';
+      if(own)html+='<div class="annual-own-status"><b>You · #'+own.rank+'</b><span>'+format(own.score)+' pts · '+(own.rank<=30?'In Top 30':'Outside Top 30')+(stale?' (last verified)':'')+'</span></div>';
+      else{
+        const m=ActivateTOC.summary(state.officialScoreTotalsByLocation?.[venue.id],player,id);
+        html+='<p class="toc-sub">'+(m.rank!==null?'Your profile’s last verified annual rank: #'+format(m.rank)+' · '+format(m.current?.score)+' pts. Not among returned entries.':'Your rank is not available in the returned entries.')+'</p>';
+      }
+      const row=r=>'<tr'+(own===r?' class="annual-you" aria-current="true"':'')+'><td>#'+r.rank+'</td><th scope="row">'+esc(r.playerName)+(own===r?' <span class="annual-you-label">You</span>':'')+'</th><td>'+format(r.score)+'</td></tr>';
+      const table=rows=>'<div class="annual-board-table"><table><thead><tr><th scope="col">Pos.</th><th scope="col">Player</th><th scope="col">Annual pts</th></tr></thead><tbody>'+rows.map(row).join('')+'</tbody></table></div>';
+      html+=top.length?'<h3>Top 30</h3>'+table(top):'<p class="toc-sub">No ranked players returned for this season.</p>';
+      if(rest.length)html+='<details class="annual-more"><summary>More venue standings · '+rest.length+' entries</summary>'+table(rest)+'</details>';
+      html+='<p class="toc-footnote">Official annual standings, not all-time scores. A current Top 30 position is not a confirmed year-end result.</p>';
+    }else{
+      const prior=ActivateAnnualBoard.validRecord(annualBoardSaved[id],id);
+      html+='<p class="toc-sub" role="status">'+(busy?'Loading the official annual leaderboard…':attempt?.error?'Annual leaderboard unavailable. Try refreshing; no all-time scores have been substituted.':prior&&prior.year!==year?'New season: annual leaderboard not yet verified.':'Open standings or refresh to load the official annual leaderboard.')+'</p>';
+      if(prior&&prior.year!==year)html+='<p class="toc-meta">A '+prior.year+' snapshot exists, but is not the current season.</p>';
+    }
+    html+='<a class="annual-official-link" href="'+esc(official)+'" target="_blank" rel="noopener noreferrer">Official Activate leaderboard ↗ (choose This Year)</a>';
+  }
+  if(el.dataset.boardMarkup===html)return;
+  const open=!!el.querySelector('.annual-more[open]'),focus=el.contains(document.activeElement)?document.activeElement?.id:null;
+  el.innerHTML=html;el.dataset.boardMarkup=html;
+  if(open&&el.querySelector('.annual-more'))el.querySelector('.annual-more').open=true;
+  if(focus)$(focus)?.focus({preventScroll:true});
+}
+async function refreshAnnualVenueBoard(force=false){
+  const venue=activeLocation(),id=String(venue?.activateLocationId||'');
+  if(!/^\d+$/.test(id)||!tocPlayer()||state.playerProfile?.source==='Manual setup'||annualBoardRequests.has(id))return;
+  const current=ActivateAnnualBoard.current(annualBoardSaved[id],id),attempt=annualBoardAttempts.get(id);
+  if(!force&&((current&&Date.now()-Date.parse(current.capturedAt)<60000)||(attempt&&Date.now()-attempt.at<60000)))return;
+  const requestedAt=new Date().toISOString(),token={};
+  annualBoardRequests.set(id,token);annualBoardAttempts.set(id,{at:Date.now(),error:false});renderAnnualVenueBoard();
+  try{
+    if(!annualNetworkVerified())throw new Error('Update service worker before loading annual data');
+    const raw=await fetchActivateScores('/api/public/activate/location/'+encodeURIComponent(id)+'/yearly-leaders');
+    if(annualBoardRequests.get(id)!==token)return;
+    const next=ActivateAnnualBoard.capture(raw,id,requestedAt,new Date().toISOString(),annualBoardSaved[id]);
+    saveAnnualBoard(next);annualBoardAttempts.set(id,{at:Date.now(),error:false});
+  }catch(error){
+    annualBoardAttempts.set(id,{at:Date.now(),error:true});
+  }finally{
+    if(annualBoardRequests.get(id)===token)annualBoardRequests.delete(id);
+    if(String(activeLocation()?.activateLocationId||'')===id)renderAnnualVenueBoard();
+  }
 }
 let tocRefreshBusy=false;
 async function refreshTOCTotals(){
@@ -3281,6 +3355,7 @@ function showView(view,opts={}){
   $(view)?.classList.add('active');
   document.querySelectorAll('.drawer-nav [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
   closeDrawer?.();
+  if(view==='stats'){renderAnnualVenueBoard();void refreshAnnualVenueBoard(false);}
 }
 
 
@@ -3373,9 +3448,9 @@ function installBackGuard(){
 }
 
 function bindEvents(){
-  document.addEventListener('click',e=>{if(e.target.closest('#refreshTOCTotals'))void refreshTOCTotals()});
+  document.addEventListener('click',e=>{if(e.target.closest('#refreshTOCTotals'))void refreshTOCTotals();if(e.target.closest('#refreshAnnualBoard'))void refreshAnnualVenueBoard(true)});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderTOCTotals()});
-  setInterval(()=>{if(!document.hidden&&!tocRefreshBusy)renderTOCTotals()},60000);
+  setInterval(()=>{if(!document.hidden&&!tocRefreshBusy){renderTOCTotals();if(currentView==='stats')renderAnnualVenueBoard();}},60000);
   // Pin controls get first refusal in CAPTURE phase.
   // This makes them independent of the clickable badge-card event path.
   document.addEventListener('click',e=>{
@@ -3495,7 +3570,7 @@ function bindEvents(){
     }
 
     if(e.target.closest('[data-open-missing-levels]')){showView('levels');const panel=$('missingLevels');if(panel){panel.open=true;const target=panel.querySelector('summary');target?.focus({preventScroll:true});panel.scrollIntoView({block:'start',behavior:'instant'});}return}
-    if(e.target.closest('[data-open-toc-standings]')){showView('stats');const target=$('tocStandingsHeading');target?.focus({preventScroll:true});$('tocStatsCard')?.scrollIntoView({block:'start',behavior:'instant'});return}
+    if(e.target.closest('[data-open-toc-standings]')){showView('stats');$('annualBoardHeading')?.focus({preventScroll:true});$('annualBoardCard')?.scrollIntoView({block:'start',behavior:'instant'});return}
     const nav=e.target.closest('[data-view]');if(nav){showView(nav.dataset.view);return}
 
     // Nested badge controls MUST be handled before the clickable badge card.
@@ -3844,6 +3919,6 @@ function bindEvents(){
   onClick('resetApp',()=>{if(confirm('Reset all app data?')){state=defaultState();ensureContentState();applyContentCatalog();renderAll();setPlayerSetupOpen(true)}});
 }
 
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=1433',{updateViaCache:'none'}).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=1434',{updateViaCache:'none'}).catch(console.error));
 init();
 installBackGuard();

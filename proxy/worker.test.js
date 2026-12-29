@@ -63,3 +63,20 @@ test('rejects browser requests from other origins',async()=>{
   }),{});
   assert.equal(response.status,403);
 });
+
+test('annual board forwards numeric venue only to official route without secret',async()=>{
+  const originalFetch=globalThis.fetch;let forwarded;
+  globalThis.fetch=async(url,options)=>{forwarded={url,options};return Response.json([{playerName:'Fixture',rank:1,score:100,playerRank:10}])};
+  try{
+    const response=await worker.fetch(new Request('https://worker.example/api/public/activate/location/92/yearly-leaders',{headers:{Origin:'https://djsmartyp.github.io'}}),{ACTIVATE_API_KEY:'test-key',ACTIVATE_RATE_LIMITER:{limit:async()=>({success:true})}});
+    assert.equal(response.status,200);assert.equal(response.headers.get('Access-Control-Allow-Origin'),'https://djsmartyp.github.io');assert.equal(response.headers.get('Cache-Control'),'no-store');
+    assert.equal(forwarded.url,'https://playactivate.com/api/location/92/yearly-leaders');assert.equal(forwarded.options.headers['x-api-key'],undefined);assert.equal(forwarded.options.redirect,'manual');
+  }finally{globalThis.fetch=originalFetch}
+});
+test('annual board rejects query, unrelated routes, disallowed origins and non-GET',async()=>{
+  const base='https://worker.example/api/public/activate/location/92/yearly-leaders';
+  assert.equal((await worker.fetch(new Request(base+'?year=2025'),{})).status,400);
+  assert.equal((await worker.fetch(new Request(base.replace('/92/','/other/')),{})).status,404);
+  assert.equal((await worker.fetch(new Request(base,{headers:{Origin:'https://attacker.example'}}),{})).status,403);
+  assert.equal((await worker.fetch(new Request(base,{method:'POST'}),{})).status,405);
+});
