@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION='14.14.22';
+const VERSION='14.14.33';
 const STORAGE_KEY='activateBadgeTracker_v8';
 const MAX_PINS=5;
 const ACTIVATE_SCORES_SYNC_ENABLED=true;
@@ -1160,22 +1160,6 @@ function renderHome(){
   const tp=trophyProgress();
   const tpClass=`trophy-${String(tp.name).toLowerCase()}`;
   const milestonePct=Number.isFinite(tp.percent)?tp.percent:(tp.target?Math.max(0,Math.min(100,Math.round(tp.current/tp.target*100))):100);
-  const recentThree=(state.history||[]).slice(0,3).map(h=>({
-    badge:Number(h.badge),
-    date:h.date||'',
-    name:BADGES[Number(h.badge)]?.name||'Badge'
-  }));
-  const recentMarkup=recentThree.length
-    ? recentThree.map((h,idx)=>`<button class="home-achievement-row" data-open-focus-badge="${h.badge}" data-focus-source="recent">
-        <span class="home-achievement-rank">${String(idx+1).padStart(2,'0')}</span>
-        <span class="home-achievement-copy">
-          <b>${esc(h.name)}</b>
-          <small>${esc(h.date)}</small>
-        </span>
-        <span class="home-achievement-open">›</span>
-      </button>`).join('')
-    : '<div class="home-achievement-empty">No achievements logged yet</div>';
-
   $('homeSummary').innerHTML=`
     <div class="home-trophy-dashboard">
       <div class="home-trophy-main">
@@ -1214,15 +1198,6 @@ function renderHome(){
         </div>
       </div>
 
-      <aside class="home-trophy-side">
-        <div class="home-recent-three">
-          <div class="home-recent-head">
-            <span class="label">Last 3 achievements</span>
-            <span class="home-recent-pulse" aria-hidden="true"></span>
-          </div>
-          <div class="home-achievement-list">${recentMarkup}</div>
-        </div>
-      </aside>
     </div>`;
   $('trophies').innerHTML=TROPHIES.map(t=>{
     const isPlatinum=t.id==='platinum';
@@ -2197,7 +2172,7 @@ function annualNetworkVerified(){
   // trust current-year captures through the new network-only worker or
   // a browser with no controlling worker.
   const controller=navigator.serviceWorker?.controller;
-  return !controller||new URL(controller.scriptURL).searchParams.get('v')==='1432';
+  return !controller||new URL(controller.scriptURL).searchParams.get('v')==='1433';
 }
 function updateOfficialTotals(locationRecord,rawData,player,requestedAt,receivedAt){
   if(playerKey(tocPlayer())!==playerKey(player))return;
@@ -2208,15 +2183,25 @@ function updateOfficialTotals(locationRecord,rawData,player,requestedAt,received
     player,locationId:id,requestedAt,receivedAt,networkVerified:annualNetworkVerified()
   });
 }
+// Keep the compact Home view and full Stats view on the same scoped record.
+function setTOCMarkup(element,html){
+  if(element.dataset.tocMarkup===html)return;
+  const wasOpen=element.querySelector('.toc-history')?.open;
+  const focused=element.contains(document.activeElement)?document.activeElement?.id:null;
+  element.innerHTML=html;element.dataset.tocMarkup=html;
+  if(wasOpen&&element.querySelector('.toc-history'))element.querySelector('.toc-history').open=true;
+  if(focused)$(focused)?.focus({preventScroll:true});
+}
 function renderTOCTotals(){
-  const el=$('tocScoreCard');if(!el||!state)return;
+  const home=$('tocScoreCard'),detail=$('tocStatsCard');if(!home||!detail||!state)return;
   ensureOfficialTotalsStore();
   const venue=activeLocation(),player=tocPlayer(),id=venue?.activateLocationId;
   const online=!!(id&&player&&state.playerProfile?.source!=='Manual setup');
+  home.hidden=detail.hidden=false;
   if(!online){
-    el.hidden=true;return;
+    const empty='<div class="toc-head"><div><div class="label">Tournament of Champions</div><h2>Standings</h2></div></div><p class="toc-sub">Connect an Activate player and venue to see annual scores and rank.</p><button type="button" class="btn toc-action" data-view="settings">Connect player <span aria-hidden="true">›</span></button>';
+    setTOCMarkup(home,empty);setTOCMarkup(detail,empty);return;
   }
-  el.hidden=false;
   const m=ActivateTOC.summary(state.officialScoreTotalsByLocation[venue.id],player,id);
   const num=n=>n==null?'Not synced':n.toLocaleString('en-GB');
   const date=s=>s?new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(s)):null;
@@ -2230,14 +2215,21 @@ function renderTOCTotals(){
     :status==='all-time-unavailable'?'All-time score unavailable from the latest response.'
     :!m.current?'Refresh to load this season’s official total.':'';
   const rank=m.rank==null?'—':'#'+m.rank;
-  const qualifier=m.top30===true?(m.fresh?'In Top 30':'Last verified: In Top 30'):m.top30===false?(m.fresh?'Outside Top 30':'Last verified: Outside Top 30'):'Rank unavailable';
-  const history=m.previous.length?'<details class="toc-history"><summary>Previous years</summary>'+m.previous.map(x=>'<div class="toc-history-row"><b>'+x.year+'</b><span>'+num(x.score)+' pts'+(x.rank?' · #'+x.rank:'')+'</span><small>Last captured '+esc(date(x.capturedAt)||'')+'</small></div>').join('')+'</details>':'';
-  el.innerHTML='<div class="toc-head"><div><div class="label">Tournament of Champions</div><h2>'+esc(venue.name)+' · '+m.year+' season</h2><p class="toc-sub">'+esc(player)+' · Qualifying for spring '+m.tournamentYear+'</p></div><button type="button" class="btn toc-refresh" id="refreshTOCTotals">Refresh scores</button></div>'
-    +'<div class="toc-metrics"><div class="toc-metric toc-annual"><span>Annual score '+m.year+'</span><strong>'+num(m.current?.score)+'</strong><small>'+esc(m.current?date(m.current.capturedAt):'Not verified this year')+'</small></div>'
-    +'<div class="toc-metric"><span>All-time score</span><strong>'+num(m.allTime?.score)+'</strong><small>'+esc(m.allTime?date(m.allTime.capturedAt):'Not verified')+'</small></div>'
-    +'<div class="toc-metric"><span>Annual rank</span><strong>'+esc(rank)+'</strong><small class="'+(m.top30===true&&m.fresh?'toc-qualified':'')+'">'+esc(qualifier)+'</small></div></div>'
+  const standing=(m.current&&!m.fresh&&m.rank!==null?'Last snapshot: ':'')+(m.top30===true?'In Top 30':m.top30===false?'Outside Top 30':m.current?.score===0?'No annual rank':'Rank unavailable');
+  const timestamp=m.current?(m.fresh?'Verified ':'Last verified ')+date(m.current.capturedAt):'Not yet verified this year';
+  const statusClass=m.top30===true&&m.fresh?' toc-qualified':'';
+  const heading='<div class="label">Tournament of Champions</div><h2>'+esc(venue.name)+' · '+m.year+'</h2>';
+  const metrics='<div class="toc-season-metrics"><div class="toc-metric toc-annual"><span>Annual score</span><strong>'+num(m.current?.score)+'</strong><small>Qualifying for spring '+m.tournamentYear+'</small></div><div class="toc-metric toc-rank"><span>Annual venue rank</span><strong>'+esc(rank)+'</strong><small class="'+statusClass.trim()+'">'+esc(standing)+'</small></div></div>';
+  const previous=m.previous[0];
+  const priorStanding=x=>x.rank==null?'Rank unavailable':(x.rank<=30?'In Top 30':'Outside Top 30');
+  const archive=previous?'<div class="toc-previous-mini"><strong>'+previous.year+' snapshot</strong><span>'+esc(priorStanding(previous))+' · final result unconfirmed</span></div>':'';
+  const allTime='<div class="toc-lifetime"><span>All-time score</span><strong>'+num(m.allTime?.score)+'</strong></div>';
+  setTOCMarkup(home,'<div class="toc-head"><div>'+heading+'</div></div>'+metrics+allTime+'<p class="toc-meta">'+esc(timestamp)+'</p>'+archive+'<button type="button" class="btn toc-action" data-open-toc-standings>View standings <span aria-hidden="true">›</span></button>');
+  const history=m.previous.length?'<details class="toc-history"><summary>Previous seasons</summary>'+m.previous.map(x=>'<div class="toc-history-row"><b>'+x.year+'</b><span>'+num(x.score)+' pts'+(x.rank?' · #'+x.rank:'')+'</span><small>'+esc(priorStanding(x))+' at last snapshot · final result unconfirmed</small><small>Captured '+esc(date(x.capturedAt)||'')+'</small></div>').join('')+'</details>':'';
+  const lifetimeDate=m.allTime&&m.allTime.capturedAt!==m.current?.capturedAt?'<p class="toc-meta">All-time total saved '+esc(date(m.allTime.capturedAt)||'')+'</p>':'';
+  setTOCMarkup(detail,'<div class="toc-head"><div><div class="label">Tournament of Champions</div><h2 id="tocStandingsHeading" tabindex="-1">'+esc(venue.name)+' · '+m.year+' standings</h2><p class="toc-sub">'+esc(player)+' · Qualifying for spring '+m.tournamentYear+'</p></div><button type="button" class="btn toc-refresh" id="refreshTOCTotals"'+(tocRefreshBusy?' disabled':'')+'>'+(tocRefreshBusy?'Refreshing…':'Refresh scores')+'</button></div>'+metrics+'<p class="toc-meta">'+esc(timestamp)+(m.current&&!m.fresh?' · snapshot':'')+'</p>'
     +(notice?'<p class="toc-notice" role="status">'+esc(notice)+'</p>':'')
-    +history+'<p class="toc-footnote">Official venue totals; annual year inferred from sync date. Year-end rank decides qualification. <a href="https://playactivate.co.uk/tournament-of-champions" target="_blank" rel="noopener noreferrer">TOC rules</a></p>';
+    +'<div class="toc-detail-lifetime">'+allTime+lifetimeDate+'</div>'+history+'<p class="toc-footnote">Only annual venue rank counts toward qualification. A Top 30 position now is not a confirmed year-end result. The annual season is inferred from the sync date. <a href="https://playactivate.co.uk/tournament-of-champions" target="_blank" rel="noopener noreferrer">TOC rules ↗</a></p>');
 }
 let tocRefreshBusy=false;
 async function refreshTOCTotals(){
@@ -3298,7 +3290,7 @@ const PAGE_META={
   levels:{title:'Levels',subtitle:'Track your level progress',icon:'levels'},
   competitive:{title:'Competitive',subtitle:'Manage your competitive play',icon:'competitive'},
   locations:{title:'Locations',subtitle:'Explore and track locations',icon:'locations'},
-  stats:{title:'Stats',subtitle:'View your statistics and insights',icon:'stats'},
+  stats:{title:'Stats & TOC',subtitle:'Tournament standings and badge statistics',icon:'stats'},
   settings:{title:'Settings',subtitle:'Configure your preferences',icon:'settings'}
 };
 function updatePageHeader(view){
@@ -3502,6 +3494,8 @@ function bindEvents(){
       return;
     }
 
+    if(e.target.closest('[data-open-missing-levels]')){showView('levels');const panel=$('missingLevels');if(panel){panel.open=true;const target=panel.querySelector('summary');target?.focus({preventScroll:true});panel.scrollIntoView({block:'start',behavior:'instant'});}return}
+    if(e.target.closest('[data-open-toc-standings]')){showView('stats');const target=$('tocStandingsHeading');target?.focus({preventScroll:true});$('tocStatsCard')?.scrollIntoView({block:'start',behavior:'instant'});return}
     const nav=e.target.closest('[data-view]');if(nav){showView(nav.dataset.view);return}
 
     // Nested badge controls MUST be handled before the clickable badge card.
@@ -3850,6 +3844,6 @@ function bindEvents(){
   onClick('resetApp',()=>{if(confirm('Reset all app data?')){state=defaultState();ensureContentState();applyContentCatalog();renderAll();setPlayerSetupOpen(true)}});
 }
 
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=1432',{updateViaCache:'none'}).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=1433',{updateViaCache:'none'}).catch(console.error));
 init();
 installBackGuard();
