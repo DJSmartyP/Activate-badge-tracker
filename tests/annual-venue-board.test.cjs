@@ -1,0 +1,11 @@
+'use strict';
+const T=require('../annual-venue-board.js'),{test}=require('node:test'),a=require('node:assert/strict');
+const old='2026-12-31T15:00:00Z',now='2027-01-01T12:00:00Z',id='92';
+const rows=Array.from({length:100},(_,i)=>({playerName:'Player '+(i+1),score:1000-i*5,rank:i+1,playerRank:100+i}));
+test('uses official venue rank, never player rank, and preserves server order',()=>{const result=T.normalize(rows);a.equal(result.length,100);a.equal(T.ownRow(result,'player 3').rank,3);a.equal(T.ownRow(result,'Player 3').playerRank,102);a.equal(T.cutoff(result),855);});
+test('rejects lifetime-shaped leaderboard and malformed scores',()=>{a.throws(()=>T.normalize([{playerName:'Other',score:10,rank:10}]));a.throws(()=>T.normalize([{...rows[0],score:-1}]));a.throws(()=>T.normalize([rows[1],rows[0]]));});
+test('accepts empty annual feed without assigning rank or score',()=>{a.deepEqual(T.normalize([]),[]);a.equal(T.cutoff([]),null);a.equal(T.ownRow([],'Any'),null)});
+test('no cross-venue, prior year, or future snapshot contamination',()=>{const record=T.capture(rows,id,old,old);a.equal(T.current(record,'10',old),null);a.equal(T.current(record,id,now),null);a.equal(T.current(record,id,'2026-12-30T10:00:00Z'),null);a.equal(T.current(record,id,old).rows.length,100)});
+test('same prior board at January rollover is rejected, valid reset accepted',()=>{const prior=T.capture(rows,id,old,old);a.throws(()=>T.capture(rows,id,now,now,prior),/reset not verified/);const reset=T.capture([],id,now,now,prior);a.equal(reset.year,2027);a.equal(reset.rows.length,0)});
+test('request crossing year boundary cannot establish annual board',()=>{a.throws(()=>T.capture(rows,id,old,now),/crossed year-end/)});
+test('no cutoff estimate if official rank 30 absent',()=>{a.equal(T.cutoff(rows.slice(0,29)),null)});
