@@ -51,3 +51,30 @@
 @media(max-width:760px){.home-dashboard-primary{grid-template-columns:minmax(0,1fr);gap:8px}.home-quick-actions{margin-bottom:8px}}
 @media(max-width:420px){#home .toc-home,#stats .toc-detail{padding:10px}.toc-season-metrics{gap:6px;margin-top:9px}.toc-metric{padding:8px}.toc-head h2{font-size:1.05rem}.toc-metric strong{font-size:clamp(1.1rem,5vw,1.48rem)}.toc-head .toc-refresh{width:100%}.home-gap-action{padding:10px;min-height:56px}}
 @media(prefers-reduced-motion:reduce){.toc-score-card *,.home-gap-action{animation:none!important;transition:none!important}}
+
+/* Official annual board — position is venue rank, unrelated to player rank. */
+#stats .annual-board-card{padding:14px;margin-bottom:12px;border:1px solid #75d8e555;background:linear-gradient(130deg,#192738,#101621 75%);min-width:0}
+.annual-board-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.annual-board-head h2{font-size:1.15rem;line-height:1.25;margin:4px 0 2px;overflow-wrap:anywhere}
+.annual-board-head .label{color:#a7e9ed}
+.annual-cutoff,.annual-own-status{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 10px;padding:9px 10px;margin:8px 0;border-radius:10px;font-size:.87rem}
+.annual-cutoff{background:#24321b;border:1px solid #c7ff3660;color:#d4ff7a}
+.annual-own-status{background:#19363d;border:1px solid #78e5ee99;color:#b8f8fa}
+.annual-board-card h3{margin:12px 0 7px;font-size:.98rem}
+.annual-board-table{min-width:0;border:1px solid #7a87964d;border-radius:10px;overflow:hidden}
+.annual-board-table table{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums;color:#f7f8ff}
+.annual-board-table th,.annual-board-table td{padding:8px 6px;border-bottom:1px solid #7a879633;text-align:left;line-height:1.3;font-size:.82rem;overflow-wrap:anywhere}
+.annual-board-table thead th{color:#b8f8fa;background:#080e17;font-size:.74rem}
+.annual-board-table th:first-child,.annual-board-table td:first-child{width:17%;text-align:center}
+.annual-board-table th:last-child,.annual-board-table td:last-child{width:31%;text-align:right}
+.annual-board-table tbody th{font-weight:650}
+.annual-board-table tr:last-child>*{border-bottom:0}
+.annual-board-table .annual-you{background:#1e4b50;color:#e1ffff}
+.annual-you-label{display:inline-block;margin-left:4px;font-size:.68rem;color:#b8f8fa}
+.annual-more{margin-top:9px}
+.annual-more summary{min-height:44px;display:flex;align-items:center;font-weight:700;color:#a7e9ed;cursor:pointer;font-size:.85rem}
+.annual-more summary::before{content:'▸';margin-right:7px}.annual-more[open] summary::before{content:'▾'}
+.annual-official-link{display:inline-block;padding:8px 0;color:#a7e9ed;font-size:.82rem;line-height:1.3}
+#annualBoardCard{scroll-margin-top:10px}
+.annual-more summary:focus-visible,.annual-official-link:focus-visible{outline:3px solid #87f2ee;outline-offset:3px}
+@media(max-width:420px){#stats .annual-board-card{padding:10px}.annual-board-head .toc-refresh{width:100%}.annual-board-table th,.annual-board-table td{padding:7px 4px;font-size:.78rem}}
